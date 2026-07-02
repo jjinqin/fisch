@@ -1,5 +1,5 @@
 //
-//  ContentView.swift
+//  ToggleView.swift
 //  Fisch Fokuh
 //
 //  Created by Jana Broto on 01/07/26.
@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct ContentView: View {
+struct ToggleView: View {
     
     @State private var areAppsBlocked = false
     var body: some View {
@@ -26,5 +26,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ToggleView()
 }
