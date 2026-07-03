@@ -12,6 +12,7 @@ struct fischApp: App {
     var body: some Scene {
         WindowGroup {
             OnboardingView()
+            //            RootView()
         }
     }
 }
