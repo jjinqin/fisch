@@ -11,12 +11,8 @@ struct ContentView: View {
     
     var body: some View {
         VStack {
-            Button("+1"){
-                //action goes here
-            }
-            .buttonStyle(.borderedProminent)
+            Text("Hello, World!")
         }
-        .padding()
     }
 }
 
