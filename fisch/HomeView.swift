@@ -9,53 +9,63 @@ import SwiftUI
 struct HomeView: View {
     @State private var isBlockingAppsEnabled = false
     
+    /// to reflect the selectedPet identifier
+//    @Binding var selectedPet: String?
+    
     var body: some View {
         ZStack {
-            Color.cream
-                .ignoresSafeArea()
+            PixelShape()
+                .fill(Color.honey.opacity(0.4))
+                .frame(width: 300, height: 240)
+                .offset(x: 0, y: -160)
             
             VStack {
                 Spacer()
                 
-                
-                
-                Text("Chicky Balls")
+                Text("chicky balls")
                     .foregroundStyle(Color.ink)
-                    .font(.custom("Minecraft", size: 36))
+                    .font(.custom("Pixelify Sans", size: 36))
                     .padding()
-                Image("egg")
+                
+                Image("bird1")
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 150, height: 150)
                 
+                Spacer()
+                
                 progressSection
                     .padding(.vertical, 10)
+                
                 //MARK: - Button
                 
-                Button("Start Focus") {
-                    //later: activate timer
+                Button {
+                    ///later: activate timer
+                } label: {
+                    Text("Start focus")
+                        .font(.custom("Pixelify Sans", size: 20))
+                        .foregroundStyle(.white)
+                        .fontWeight(.bold)
+                        .frame(maxWidth: 200)
+                        .padding(.vertical, 15)
                 }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 200, height: 55)
                 .background(Color.sage)
-                .clipShape(Capsule())
+                .clipShape(PixelShape())
+                .buttonBorderShape(.automatic)
                 .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
-                
-                .padding(.vertical, 10)
+                .padding(.vertical, 20)
                 
                 blockAppsSection
                 Spacer()
             }
             .padding(.horizontal, 44)
-            
         }
+        .background(Color.cream)
     }
     
     
-    
-    //MARK: - Progress Section
+    //MARK: - progress Section
     private var progressSection: some View {
         VStack(spacing: 4) {
             HStack {
@@ -63,16 +73,16 @@ struct HomeView: View {
                 Spacer()
                 Text("Next Form")
             }
-            .font(.custom("Minecraft", size: 12))
+            .font(.custom("Pixelify Sans", size: 12))
             
             ZStack {
                 Rectangle()
                     .foregroundStyle(Color.honey.opacity(0.35))
                     .frame(height:32)
-                    .clipShape(Capsule())
+                    .clipShape(PixelShape())
                 
                 Text("0 / 2 Hours")
-                    .font(.custom("Minecraft", size: 16))
+                    .font(.custom("Pixelify Sans", size: 16))
                 
                 
             }
@@ -86,7 +96,7 @@ struct HomeView: View {
             
             HStack {
                 Text("Block Apps")
-                    .font(.custom("Minecraft", size: 20))
+                    .font(.custom("Pixelify Sans", size: 20))
                 Spacer()
                 
                 Toggle("", isOn: $isBlockingAppsEnabled)
@@ -100,15 +110,13 @@ struct HomeView: View {
                         Spacer()
                         Text("No Apps Selected")
                             .foregroundStyle(.secondary)
-                        
-                            
                             .padding(.vertical, 12)
                         
                     }
                     Divider()
                         .padding(.horizontal, 18)
                     Button {
-                        //later for app selection
+                        ///later for app selection
                     }
                     label: {
                         HStack {
@@ -149,17 +157,14 @@ struct HomeView: View {
                 }
                 .padding(15)
                 .background(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-                
-                //                .background(Color.honey)
+                .clipShape(PixelShape())
             }
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 22)
         .background(Color.honey.opacity(0.35))
-        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .clipShape(PixelShape())
     }
-    
 }
 
 #Preview {

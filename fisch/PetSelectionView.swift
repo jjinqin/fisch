@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct PetSelectionView: View {
-    @Environment(\.dismiss) private var dismiss
+//    @Environment(\.dismiss) private var dismiss
 
     ///Binding to reflect a selected pet identifier/name (placeholder)
     @Binding var selectedPet: String?
+    @State private var goHome = false
+    @AppStorage("onboardingCompleted") private var isOnboardingCompleted: Bool = false
 
     ///Callbacks
     let onConfirm: () -> Void
@@ -22,14 +24,9 @@ struct PetSelectionView: View {
                 .padding()
                 .frame(maxWidth: .infinity)
                 .scaleEffect(selectedPet == name ? 3 : 2)
-//                .background(
-//                    RoundedRectangle(cornerRadius: 12)
-//                        .fill(selectedPet == name ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.1))
-//                        .scaleEffect(selectedPet == name ? 1.2 : 0.95)
-//                )
         }
         .buttonStyle(.plain)
-        .scaledToFit()
+//        .scaledToFit()
     }
     
 
@@ -42,30 +39,42 @@ struct PetSelectionView: View {
 
                 ///Simple placeholder choices
                 HStack(spacing: 16) {
-                    petButton("cat")
-                    petButton("dog")
-                    petButton("egg")
+                    petButton("cat1")
+                    petButton("dog1")
+                    petButton("bird1")
                 }
 
                 Spacer()
-
-                Button {
-                    if selectedPet != nil {
-                        onConfirm()
-                        dismiss()
-                    }
-                } label: {
-                    Text("Confirm selection")
-                        .font(.custom("Pixelify Sans", size: 20))
-                        .fontWeight(.bold)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                
+                Button("confirm selection") {
+                    guard selectedPet != nil else { return }
+                    isOnboardingCompleted = true /// parent will push & present Homeview based on selected pet
                 }
-                .buttonStyle(PixelButtonStyle())
                 .disabled(selectedPet == nil)
+                .font(.custom("Pixelify Sans", size: 20))
+                .fontWeight(.bold)
+//                Button {
+//                    if selectedPet != nil {
+//                        goHome = true
+////                        HomeView(selectedPet: $selectedPet)
+//                        /// when passing the home view you confirm and pass the selected pet (binding)
+//                    }
+//                } label: {
+//                    Text("Confirm selection")
+//                        .font(.custom("Pixelify Sans", size: 20))
+//                        .fontWeight(.bold)
+//                        .frame(maxWidth: .infinity)
+//                        .padding(.vertical, 15)
+//                }
+//                .buttonStyle(PixelButtonStyle())
+//                .disabled(selectedPet == nil)
 
             }
+            .navigationDestination(isPresented: $goHome) {
+                HomeView()
+            }
             .padding()
+            .background(Color.cream.ignoresSafeArea())
     }
 }
 

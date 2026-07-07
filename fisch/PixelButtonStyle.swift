@@ -33,15 +33,6 @@ struct PixelShape: Shape {
             )
         )
         
-//        path.addRect(
-//            CGRect(
-//                x: -pixel,
-//                y: pixel * 2,
-//                width: rect.width + pixel * 2,
-//                height: rect.height - pixel * 4
-//            )
-//        )
-        
         return path
     }
 }
@@ -73,18 +64,17 @@ struct PixelButtonStyle: ButtonStyle {
             .font(.custom("Pixelify Sans", size: 20))
             .padding(12)
             .background(
-                PixelShadow()
-                    .fill(.white)
-                    .stroke(Color.green.opacity(0.7), lineWidth: 9)
-            )
-            .overlay(
-                PixelShadow()
-                    .fill(.green.opacity(0.4))
-            )
-            .overlay(
                 PixelShape()
-                    .stroke(Color.black, lineWidth: 5)
+                    .stroke(Color.sage, lineWidth: 5)
                     .scaleEffect(0.9)
+            )
+            .overlay(
+                PixelShadow()
+                    .fill(Color.sage.opacity(0.3))
+            )
+            .overlay(
+                PixelShadow()
+                    .stroke(Color.sage.opacity(0.8), lineWidth: 9)
             )
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
     }
