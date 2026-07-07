@@ -28,7 +28,7 @@ struct OnboardingView: View {
     /// hold current page index
     @State private var index = 0
     
-    /// new state properties for pet selection flow
+    /// state properties for pet selection flow
     @State private var showPetSelection = false
     @State private var selectedPet: String? = nil
     
@@ -52,7 +52,7 @@ struct OnboardingView: View {
                 label: {
                     Image(systemName: "chevron.backward")
                 }
-                .tint(Color(.black))
+                .tint(Color.black)
             }
             Spacer()
             /// includes the skip button on the first page - decided to remove
@@ -108,7 +108,7 @@ struct OnboardingView: View {
                 /// if index (i) is the same as the current page then width of pill will be 22 if not 8
                     .frame(width: i == index ? 22 : 8, height: 8)
                     .animation(.spring(), value: index)
-                    .foregroundStyle(.secondary.opacity(i == index ? 1 : 0.35))
+                    .foregroundStyle(Color.sage.opacity(i == index ? 1 : 0.35))
             }
         }
         .padding(.top, 4)
@@ -170,6 +170,7 @@ struct OnboardingView: View {
             
             bottomBar
         }
+        .background(Color.cream)
         .fullScreenCover(isPresented: $showPetSelection) {
             PetSelectionView(selectedPet: $selectedPet) {
                 /// complete onboarding when the selection is confirmed

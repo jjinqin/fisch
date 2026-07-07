@@ -16,6 +16,8 @@ enum AppState {
 struct RootView: View {
     
     @State private var appState: AppState = .splash
+    @State private var selectedPet: String? = nil
+    
     @AppStorage("onboardingCompleted") private var isOnboardingCompleted: Bool = false
     
     var body: some View {
@@ -38,7 +40,7 @@ struct RootView: View {
                 })
 
             case .content:
-                ContentView()
+                HomeView()
             }
         }
     }
