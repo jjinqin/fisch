@@ -9,8 +9,17 @@ import SwiftUI
 struct HomeView: View {
     @State private var isBlockingAppsEnabled = false
     
-    /// to reflect the selectedPet identifier
-//    @Binding var selectedPet: String?
+    /// reflects the pet chosen in PetSelectionView
+    @Binding var selectedPet: String? //in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
+    
+    /// friendly display name per pet identifier — falls back to bird1's name for anything unrecognized
+    private var petDisplayName: String {
+        switch selectedPet {
+        case "cat1": return "cat pal"
+        case "dog1": return "dog pal"
+        default: return "chicky balls"
+        }
+    }
     
     var body: some View {
         ZStack {
@@ -22,12 +31,12 @@ struct HomeView: View {
             VStack {
                 Spacer()
                 
-                Text("chicky balls")
+                Text(petDisplayName) //changed this to get the petdisplayname cuz it already matches and changes according to the petselection
                     .foregroundStyle(Color.ink)
                     .font(.custom("Pixelify Sans", size: 36))
                     .padding()
                 
-                Image("bird1")
+                Image(selectedPet ?? "bird1") //selectedPet here gets the binding we got from rootview to call the image
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
@@ -168,5 +177,5 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView()
+    HomeView(selectedPet: .constant("bird1")) //this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
 }
