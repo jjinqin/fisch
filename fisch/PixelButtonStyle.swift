@@ -81,5 +81,5 @@ struct PixelButtonStyle: ButtonStyle {
 }
 
 #Preview {
-    OnboardingView(onCompleted: {})
+    OnboardingView(onGetStarted: {})
 }

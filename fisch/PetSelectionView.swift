@@ -5,8 +5,6 @@ struct PetSelectionView: View {
 
     ///Binding to reflect a selected pet identifier/name (placeholder)
     @Binding var selectedPet: String?
-    @State private var goHome = false
-    @AppStorage("onboardingCompleted") private var isOnboardingCompleted: Bool = false
 
     ///Callbacks
     let onConfirm: () -> Void
@@ -46,32 +44,26 @@ struct PetSelectionView: View {
 
                 Spacer()
                 
-                Button("confirm selection") {
-                    guard selectedPet != nil else { return }
-                    isOnboardingCompleted = true /// parent will push & present Homeview based on selected pet
-                }
-                .disabled(selectedPet == nil)
-                .font(.custom("Pixelify Sans", size: 20))
-                .fontWeight(.bold)
-//                Button {
-//                    if selectedPet != nil {
-//                        goHome = true
-////                        HomeView(selectedPet: $selectedPet)
-//                        /// when passing the home view you confirm and pass the selected pet (binding)
-//                    }
-//                } label: {
-//                    Text("Confirm selection")
-//                        .font(.custom("Pixelify Sans", size: 20))
-//                        .fontWeight(.bold)
-//                        .frame(maxWidth: .infinity)
-//                        .padding(.vertical, 15)
+//                Button("confirm selection") {
+//                    guard selectedPet != nil else { return }
+//                    isOnboardingCompleted = true /// parent will push & present Homeview based on selected pet
 //                }
-//                .buttonStyle(PixelButtonStyle())
 //                .disabled(selectedPet == nil)
+//                .font(.custom("Pixelify Sans", size: 20))
+//                .fontWeight(.bold)
+                Button {
+                    guard selectedPet != nil else { return }
+                    onConfirm()
+                } label: {
+                    Text("Confirm selection")
+                        .font(.custom("Pixelify Sans", size: 20))
+                        .fontWeight(.bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 15)
+                }
+                .buttonStyle(PixelButtonStyle())
+                .disabled(selectedPet == nil)
 
-            }
-            .navigationDestination(isPresented: $goHome) {
-                HomeView()
             }
             .padding()
             .background(Color.cream.ignoresSafeArea())
