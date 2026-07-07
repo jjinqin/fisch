@@ -18,7 +18,7 @@ enum AppState {
 struct RootView: View {
     
     @State private var appState: AppState = .splash
-    @State private var selectedPet: String? = nil
+    @AppStorage("selectedPet") private var selectedPet: String? //we use appstorage on this one instead of binding cuz it keeps the data under the hood -> it stays after app relaunch -> written to disk + behaves like state
     
     @AppStorage("onboardingCompleted") private var isOnboardingCompleted: Bool = false
     
@@ -55,7 +55,7 @@ struct RootView: View {
                 .transition(.opacity)
 
             case .content:
-                HomeView()
+                HomeView(selectedPet: $selectedPet) //this sends the selectedpet to homeview
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.98)),
                         removal: .opacity
