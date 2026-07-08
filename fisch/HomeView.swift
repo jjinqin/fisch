@@ -76,10 +76,23 @@ struct HomeView: View {
         .background(Color.cream)
         .scrollBounceBehavior(.basedOnSize)
         .sheet(isPresented: $isAppPickerPresented) {
-            FamilyActivityPicker(selection: Binding(
-                get: { focusBlockManager.selection },
-                set: { focusBlockManager.updateSelection($0) }
-            ))
+            NavigationStack {
+                FamilyActivityPicker(selection: Binding(
+                    get: { focusBlockManager.selection },
+                    set: { focusBlockManager.updateSelection($0) }
+                ))
+                .navigationTitle("Choose Apps")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            isAppPickerPresented = false // this is the only way to close the picker since FamilyActivityPicker has no built-in dismiss chrome on its own
+                        }
+                        .font(.custom("Pixelify Sans", size: 16))
+                        .foregroundStyle(Color.leaf)
+                    }
+                }
+            }
         } //This pulls up the sheet of apps that can be blocked when the user presses on Choose App
     }
     
@@ -143,7 +156,10 @@ struct HomeView: View {
                     } // this makes it so that the app icon is only being shown when the user has selected apps
                     
                     Button {
-                        isAppPickerPresented = true // if this is true it shows the app picker sheet
+                        Task {
+                            await focusBlockManager.requestAuthorization() // must ask for Screen Time permission first, otherwise the picker opens but every category shows empty
+                            isAppPickerPresented = true // if this is true it shows the app picker sheet
+                        }
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: focusBlockManager.selectedAppCount > 0 ? "pencil" : "plus.square.fill")
