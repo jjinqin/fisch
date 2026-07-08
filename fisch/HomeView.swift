@@ -8,7 +8,7 @@ import SwiftUI
 
 struct HomeView: View {
     @State private var isBlockingAppsEnabled = false
-    
+    @State private var liveActivityController = FocusLiveActivityController()
     /// reflects the pet chosen in PetSelectionView
     @Binding var selectedPet: String? //in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
     
@@ -50,6 +50,8 @@ struct HomeView: View {
                 //MARK: - Button
                 
                 Button {
+                    liveActivityController.start(durationSeconds: 2 * 60, petName: petDisplayName, petImageName: selectedPet ?? "bird1")
+                    // it calls the LiveActivity
                     ///later: activate timer
                 } label: {
                     Text("Start focus")
@@ -64,6 +66,7 @@ struct HomeView: View {
                 .buttonBorderShape(.automatic)
                 .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
                 .padding(.vertical, 20)
+                
                 
                 blockAppsSection
                 Spacer()
