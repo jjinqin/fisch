@@ -103,19 +103,33 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
 
     var selectedAppCount: Int {
         selection.applicationTokens.count
-    } // counts the number of apps blocked
+    } /// counts the number of individually-picked apps not including category
+
+    var selectedCategoryCount: Int {
+        selection.categoryTokens.count
+    } /// counts whole categories how many categories is selected
+
+    var hasSelection: Bool {
+        selectedAppCount > 0 || selectedCategoryCount > 0
+    } /// true if there's anything at all to show/block, whether picked as individual apps or whole categories
 
     var selectionSummaryText: String {
-        let count = selectedAppCount
-        switch count {
-        case 0:
+        let appCount = selectedAppCount
+        let categoryCount = selectedCategoryCount
+
+        guard appCount > 0 || categoryCount > 0 else {
             return "No apps selected"
-        case 1:
-            return "1 app selected"
-        default:
-            return "\(count) apps selected"
         }
-    } // text summary of the blocked apps
+
+        var parts: [String] = []
+        if appCount > 0 {
+            parts.append(appCount == 1 ? "1 app" : "\(appCount) apps")
+        }
+        if categoryCount > 0 {
+            parts.append(categoryCount == 1 ? "1 category" : "\(categoryCount) categories")
+        }
+        return parts.joined(separator: ", ") + " selected"
+    } /// text summary of the blocked apps/categories
 
     var formattedRemainingTime: String {
         let totalSeconds = max(0, Int(remainingTime.rounded(.down)))
@@ -154,12 +168,13 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
     }
 
     private func syncShieldState() {
-        guard isFocusSessionActive, isBlockingAppsEnabled, !selection.applicationTokens.isEmpty else { // checks everything from is session active, is blocking apps enabled, and if the selected apps isn't, if one of this is false then we don't block apps
+        guard isFocusSessionActive, isBlockingAppsEnabled, hasSelection else { /// checks everything from is session active, is blocking apps enabled, and if there's nothing selected at all,  if one of this is false then we don't block apps
             store.clearAllSettings()
             return
         }
 
-        store.shield.applications = selection.applicationTokens //if everything is true then we block the selected apps
+        store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens /// blocks picked apps individually
+        store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens) /// blocks whole categories
     }
 
     private func clearSessionState(preserveToggle: Bool) {

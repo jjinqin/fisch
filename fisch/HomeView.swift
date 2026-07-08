@@ -6,6 +6,7 @@
 //
 import SwiftUI
 import FamilyControls
+import ManagedSettings /// needed for ApplicationToken / ActivityCategoryToken -- FamilyControls uses these types but doesn't re-export them, so referencing them directly here requires this import too
 
 /// defining the screens for the tabview
 
@@ -166,10 +167,10 @@ struct HomeView: View {
                 Spacer()
                 
                 Toggle("", isOn: Binding(
-                    get: { focusBlockManager.isBlockingAppsEnabled }, // the data that is being read here is isblockingappsenabled
+                    get: { focusBlockManager.isBlockingAppsEnabled }, /// the data that is being read here is isblockingappsenabled
                     set: { newValue in
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { //this is the animation of the toggle
-                            focusBlockManager.setBlockingAppsEnabled(newValue) // when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { ///this is the animation of the toggle
+                            focusBlockManager.setBlockingAppsEnabled(newValue) /// when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
                         }
                     }
                 ))
@@ -180,21 +181,21 @@ struct HomeView: View {
             if focusBlockManager.isBlockingAppsEnabled {
                 VStack(spacing: 14) {
                     
-                    if focusBlockManager.selectedAppCount > 0 {
+                    if focusBlockManager.hasSelection {
                         selectedAppsPreview
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                    } // this makes it so that the app icon is only being shown when the user has selected apps
+                    } /// this makes it so that the app icon is only being shown when the user has selected apps or categories
                     
                     Button {
                         Task {
-                            await focusBlockManager.requestAuthorization() // must ask for Screen Time permission first, otherwise the picker opens but every category shows empty
-                            pickerSelection = focusBlockManager.selection // saves the previous packed things
-                            isAppPickerPresented = true // if this is true it shows the app picker sheet
+                            await focusBlockManager.requestAuthorization() /// must ask for Screen Time permission first, otherwise the picker opens but every category shows empty
+                            pickerSelection = focusBlockManager.selection /// saves the previous packed things
+                            isAppPickerPresented = true /// if this is true it shows the app picker sheet
                         }
                     } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: focusBlockManager.selectedAppCount > 0 ? "pencil" : "plus.square.fill")
-                            Text(focusBlockManager.selectedAppCount > 0 ? "Edit Apps" : "Choose Apps to Block")
+                            Image(systemName: focusBlockManager.hasSelection ? "pencil" : "plus.square.fill")
+                            Text(focusBlockManager.hasSelection ? "Edit Apps" : "Choose Apps to Block")
                         }
                         .font(.custom("Pixelify Sans", size: 17))
                         .foregroundStyle(.white)
@@ -206,7 +207,7 @@ struct HomeView: View {
                     .clipShape(PixelShape())
                     .buttonStyle(RowPressStyle())
                     
-                    if focusBlockManager.selectedAppCount > 0 { // this if makes it so the clear only show when the user have selected apps
+                    if focusBlockManager.hasSelection { /// this if makes it so the clear only show when the user have selected apps or categories
                         Button(role: .destructive) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                                 focusBlockManager.clearSelection() //calls the clearselection function in focusblockmanager to clear all selected
@@ -224,7 +225,7 @@ struct HomeView: View {
                     insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.96, anchor: .top)),
                     removal: .opacity.combined(with: .move(edge: .top))
                 ))
-            } // this code stack just shows the blocking app options when blockingappsenabled == true
+            } /// this code stack just shows the blocking app options when blockingappsenabled == true
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 22)
@@ -232,22 +233,43 @@ struct HomeView: View {
         .clipShape(PixelShape())
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.isBlockingAppsEnabled)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.selectedAppCount)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.selectedCategoryCount)
     }
     
-    //MARK: - row of chosen app icons, only shown once something's picked
+    //MARK: - a picked item is either an individual app or a whole category (from tapping "select all" inside one)
+    private enum SelectionItem: Hashable {
+        case app(ApplicationToken)
+        case category(ActivityCategoryToken)
+    }
+    
+    private var previewItems: [SelectionItem] {
+        let apps = focusBlockManager.selection.applicationTokens.map { SelectionItem.app($0) }
+        let categories = focusBlockManager.selection.categoryTokens.map { SelectionItem.category($0) }
+        return apps + categories
+    } /// shows it as apps and categories so not just apps if all apps in the category is selected
+    
+    //MARK: - row of chosen app/category icons, only shown once something's picked
     private var selectedAppsPreview: some View {
         HStack(spacing: 12) {
             HStack(spacing: -10) {
-                ForEach(Array(focusBlockManager.selection.applicationTokens.prefix(5)), id: \.self) { token in
-                    Label(token)
-                        .labelStyle(.iconOnly)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white, in: Circle())
-                        .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
-                } /// this shows the apps -> prefix(5) means you only show the first 5 apps in the list
+                ForEach(Array(previewItems.prefix(5)), id: \.self) { item in
+                    Group {
+                        switch item {
+                        case .app(let token):
+                            Label(token)
+                                .labelStyle(.iconOnly)
+                        case .category(let token):
+                            Label(token)
+                                .labelStyle(.iconOnly) /// added a new case for category
+                        }
+                    }
+                    .frame(width: 36, height: 36)
+                    .background(Color.white, in: Circle())
+                    .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
+                } /// this shows the apps and categories -> prefix(5) means you only show the first 5 items in the combined list
                 
-                if focusBlockManager.selectedAppCount > 5 {
-                    Text("+\(focusBlockManager.selectedAppCount - 5)")
+                if previewItems.count > 5 {
+                    Text("+\(previewItems.count - 5)")
                         .font(.custom("Pixelify Sans", size: 13))
                         .foregroundStyle(Color.ink)
                         .frame(width: 36, height: 36)
@@ -256,7 +278,7 @@ struct HomeView: View {
                 } /// if apps is above 5 it shows +N -> +N means how many more, example : if user selected 10 apps it'll show the 5 apps icon and a text of "+5" at the end cuz there's 5 more apps
             }
             
-            Text(focusBlockManager.selectionSummaryText) // this is just something like how many apps is selected, it's from a function in the focusblockmanager
+            Text(focusBlockManager.selectionSummaryText) /// this is just something like how many apps/categories is selected, it's from a function in the focusblockmanager
                 .font(.custom("Pixelify Sans", size: 14))
                 .foregroundStyle(Color.ink.opacity(0.7))
             
