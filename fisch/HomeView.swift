@@ -10,11 +10,10 @@ import FamilyControls
 struct HomeView: View {
     @StateObject private var focusBlockManager = FocusBlockManager() // this calls the focusblockmanager from the focusblockmanager code so it's callable here
     @State private var isAppPickerPresented = false // used to open apppicker
+    @State private var pickerSelection = FamilyActivitySelection() // the picker's own local copy -> purely used to show the picked app in the ui
     
-    /// reflects the pet chosen in PetSelectionView
     @Binding var selectedPet: String? //in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
     
-    /// friendly display name per pet identifier — falls back to bird1's name for anything unrecognized
     private var petDisplayName: String {
         switch selectedPet {
         case "cat1": return "cat pal"
@@ -50,16 +49,22 @@ struct HomeView: View {
                     //MARK: - Button
                     
                     Button {
-//                    focusBlockManager.startFocusSession(duration: 2 * 60 * 60) //-> this is where the focustimer duration goes in later
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                            if focusBlockManager.isFocusSessionActive {
+                                focusBlockManager.endFocusSession() // stops the timer and immediately clears the shield, unblocking apps
+                            } else {
+                                focusBlockManager.startFocusSession(duration: 2 * 60 * 60) //-> this is where the focustimer duration goes in later
+                            }
+                        }
                     } label: {
-                        Text("Start focus")
+                        Text(focusBlockManager.isFocusSessionActive ? "Stop" : "Start focus")
                             .font(.custom("Pixelify Sans", size: 20))
                             .foregroundStyle(.white)
                             .fontWeight(.bold)
                             .frame(maxWidth: 200)
                             .padding(.vertical, 15)
                     }
-                    .background(Color.sage)
+                    .background(focusBlockManager.isFocusSessionActive ? Color.coral : Color.sage)
                     .clipShape(PixelShape())
                     .buttonBorderShape(.automatic)
                     .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
@@ -75,12 +80,11 @@ struct HomeView: View {
         }
         .background(Color.cream)
         .scrollBounceBehavior(.basedOnSize)
-        .sheet(isPresented: $isAppPickerPresented) {
+        .sheet(isPresented: $isAppPickerPresented, onDismiss: {
+            focusBlockManager.updateSelection(pickerSelection) // sync the apps picked back into the view when the sheet closes
+        }) {
             NavigationStack {
-                FamilyActivityPicker(selection: Binding(
-                    get: { focusBlockManager.selection },
-                    set: { focusBlockManager.updateSelection($0) }
-                ))
+                FamilyActivityPicker(selection: $pickerSelection)
                 .navigationTitle("Choose Apps")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -158,6 +162,7 @@ struct HomeView: View {
                     Button {
                         Task {
                             await focusBlockManager.requestAuthorization() // must ask for Screen Time permission first, otherwise the picker opens but every category shows empty
+                            pickerSelection = focusBlockManager.selection // saves the previous packed things
                             isAppPickerPresented = true // if this is true it shows the app picker sheet
                         }
                     } label: {
