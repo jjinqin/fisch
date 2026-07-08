@@ -5,9 +5,11 @@
 //  Created by Su-Yeon Lee on 7/3/26.
 //
 import SwiftUI
+import FamilyControls
 
 struct HomeView: View {
-    @State private var isBlockingAppsEnabled = false
+    @StateObject private var focusBlockManager = FocusBlockManager() // this calls the focusblockmanager from the focusblockmanager code so it's callable here
+    @State private var isAppPickerPresented = false // used to open apppicker
     
     /// reflects the pet chosen in PetSelectionView
     @Binding var selectedPet: String? //in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
@@ -22,55 +24,63 @@ struct HomeView: View {
     }
     
     var body: some View {
-        ZStack {
-            PixelShape()
-                .fill(Color.honey.opacity(0.4))
-                .frame(width: 300, height: 240)
-                .offset(x: 0, y: -160)
-            
-            VStack {
-                Spacer()
+        ScrollView {
+            ZStack (alignment: .center){
+                PixelShape()
+                    .fill(Color.honey.opacity(0.4))
+                    .frame(width: 300, height: 240)
+                    .offset(x: 0, y: -160)
                 
-                Text(petDisplayName) //changed this to get the petdisplayname cuz it already matches and changes according to the petselection
-                    .foregroundStyle(Color.ink)
-                    .font(.custom("Pixelify Sans", size: 36))
-                    .padding()
-                
-                Image(selectedPet ?? "bird1") //selectedPet here gets the binding we got from rootview to call the image
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 150, height: 150)
-                
-                Spacer()
-                
-                progressSection
-                    .padding(.vertical, 10)
-                
-                //MARK: - Button
-                
-                Button {
-                    ///later: activate timer
-                } label: {
-                    Text("Start focus")
-                        .font(.custom("Pixelify Sans", size: 20))
-                        .foregroundStyle(.white)
-                        .fontWeight(.bold)
-                        .frame(maxWidth: 200)
-                        .padding(.vertical, 15)
+                VStack(spacing: 0) {
+                    Text(petDisplayName) //changed this to get the petdisplayname cuz it already matches and changes according to the petselection
+                        .foregroundStyle(Color.ink)
+                        .font(.custom("Pixelify Sans", size: 36))
+                        .padding()
+                    
+                    Image(selectedPet ?? "bird1") //selectedPet here gets the binding we got from rootview to call the image
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 150, height: 150)
+                        .padding(.bottom, 52)
+                    
+                    progressSection
+                        .padding(.bottom, 20)
+                    
+                    //MARK: - Button
+                    
+                    Button {
+//                    focusBlockManager.startFocusSession(duration: 2 * 60 * 60) //-> this is where the focustimer duration goes in later
+                    } label: {
+                        Text("Start focus")
+                            .font(.custom("Pixelify Sans", size: 20))
+                            .foregroundStyle(.white)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: 200)
+                            .padding(.vertical, 15)
+                    }
+                    .background(Color.sage)
+                    .clipShape(PixelShape())
+                    .buttonBorderShape(.automatic)
+                    .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
+                    .padding(.bottom, 20)
+                    
+                    blockAppsSection
+                        .padding(.bottom, 30)
                 }
-                .background(Color.sage)
-                .clipShape(PixelShape())
-                .buttonBorderShape(.automatic)
-                .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
-                .padding(.vertical, 20)
-                
-                blockAppsSection
-                Spacer()
+                .padding(.horizontal, 44)
+                .padding(.top, 20)
             }
-            .padding(.horizontal, 44)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color.cream)
+        .scrollBounceBehavior(.basedOnSize)
+        .sheet(isPresented: $isAppPickerPresented) {
+            FamilyActivityPicker(selection: Binding(
+                get: { focusBlockManager.selection },
+                set: { focusBlockManager.updateSelection($0) }
+            ))
+        } //This pulls up the sheet of apps that can be blocked when the user presses on Choose App
     }
     
     
@@ -90,7 +100,7 @@ struct HomeView: View {
                     .frame(height:32)
                     .clipShape(PixelShape())
                 
-                Text("0 / 2 Hours")
+                Text(focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime) left" : "0 / 2 Hours")
                     .font(.custom("Pixelify Sans", size: 16))
                 
                 
@@ -104,75 +114,120 @@ struct HomeView: View {
         VStack(spacing: 18) {
             
             HStack {
+                Image(systemName: "shield.fill")
+                    .foregroundStyle(focusBlockManager.isBlockingAppsEnabled ? Color.leaf : Color.ink.opacity(0.35))
+                    .animation(.easeOut(duration: 0.2), value: focusBlockManager.isBlockingAppsEnabled)
+                
                 Text("Block Apps")
                     .font(.custom("Pixelify Sans", size: 20))
                 Spacer()
                 
-                Toggle("", isOn: $isBlockingAppsEnabled)
+                Toggle("", isOn: Binding(
+                    get: { focusBlockManager.isBlockingAppsEnabled }, // the data that is being read here is isblockingappsenabled
+                    set: { newValue in
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { //this is the animation of the toggle
+                            focusBlockManager.setBlockingAppsEnabled(newValue) // when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
+                        }
+                    }
+                ))
                     .labelsHidden()
                     .tint(Color.leaf)
             }
-            if isBlockingAppsEnabled {
-                VStack {
-                    HStack {
-                        Text("Selection")
-                        Spacer()
-                        Text("No Apps Selected")
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 12)
-                        
-                    }
-                    Divider()
-                        .padding(.horizontal, 18)
+            
+            if focusBlockManager.isBlockingAppsEnabled {
+                VStack(spacing: 14) {
+                    
+                    if focusBlockManager.selectedAppCount > 0 {
+                        selectedAppsPreview
+                            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                    } // this makes it so that the app icon is only being shown when the user has selected apps
+                    
                     Button {
-                        ///later for app selection
-                    }
-                    label: {
-                        HStack {
-                            Image(systemName: "plus.square")
-                                .foregroundStyle(Color.ink)
-                            Text("Choose App")
-                                .foregroundStyle(Color.ink)
-                            
-                            Spacer()
+                        isAppPickerPresented = true // if this is true it shows the app picker sheet
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: focusBlockManager.selectedAppCount > 0 ? "pencil" : "plus.square.fill")
+                            Text(focusBlockManager.selectedAppCount > 0 ? "Edit Apps" : "Choose Apps to Block")
                         }
-                        .padding(.vertical, 11)
-                        
-                        
+                        .font(.custom("Pixelify Sans", size: 17))
+                        .foregroundStyle(.white)
+                        .fontWeight(.bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
                     }
-                    Divider()
-                        .padding(.horizontal, 18)
+                    .background(Color.sage)
+                    .clipShape(PixelShape())
+                    .buttonStyle(RowPressStyle())
                     
-                    Button(role: .destructive) {
-                        //later for clear selection
-                    }
-                    label: {
-                        HStack {
-                            Image(systemName: "trash.fill")
-                                .foregroundStyle(Color.red)
+                    if focusBlockManager.selectedAppCount > 0 { // this if makes it so the clear only show when the user have selected apps
+                        Button(role: .destructive) {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                focusBlockManager.clearSelection() //calls the clearselection function in focusblockmanager to clear all selected
+                            }
+                        } label: {
                             Text("Clear Selection")
-                                .foregroundStyle(Color.ink)
-                            
-                            Spacer()
+                                .font(.custom("Pixelify Sans", size: 13))
+                                .foregroundStyle(Color.coral)
                         }
-                        .padding(.vertical, 11)
-                        
-                        
+                        .buttonStyle(RowPressStyle())
+                        .transition(.opacity)
                     }
-                    Divider()
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 11)
-                    
                 }
-                .padding(15)
-                .background(.white)
-                .clipShape(PixelShape())
-            }
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.96, anchor: .top)),
+                    removal: .opacity.combined(with: .move(edge: .top))
+                ))
+            } // this code stack just shows the blocking app options when blockingappsenabled == true
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 22)
         .background(Color.honey.opacity(0.35))
         .clipShape(PixelShape())
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.isBlockingAppsEnabled)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.selectedAppCount)
+    }
+    
+    //MARK: - row of chosen app icons, only shown once something's picked
+    private var selectedAppsPreview: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: -10) {
+                ForEach(Array(focusBlockManager.selection.applicationTokens.prefix(5)), id: \.self) { token in
+                    Label(token)
+                        .labelStyle(.iconOnly)
+                        .frame(width: 36, height: 36)
+                        .background(Color.white, in: Circle())
+                        .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
+                } // this shows the apps -> prefix(5) means you only show the first 5 apps in the list
+                
+                if focusBlockManager.selectedAppCount > 5 {
+                    Text("+\(focusBlockManager.selectedAppCount - 5)")
+                        .font(.custom("Pixelify Sans", size: 13))
+                        .foregroundStyle(Color.ink)
+                        .frame(width: 36, height: 36)
+                        .background(Color.white, in: Circle())
+                        .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
+                } // if apps is above 5 it shows +N -> +N means how many more, example : if user selected 10 apps it'll show the 5 apps icon and a text of "+5" at the end cuz there's 5 more apps
+            }
+            
+            Text(focusBlockManager.selectionSummaryText) // this is just something like how many apps is selected, it's from a function in the focusblockmanager
+                .font(.custom("Pixelify Sans", size: 14))
+                .foregroundStyle(Color.ink.opacity(0.7))
+            
+            Spacer()
+        }
+    }
+}
+
+//MARK: - tactile press feedback for card rows
+private struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.ink.opacity(configuration.isPressed ? 0.06 : 0))
+            )
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
