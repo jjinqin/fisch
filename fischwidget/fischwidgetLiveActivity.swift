@@ -100,8 +100,10 @@ struct fischwidgetLiveActivity: Widget {
     ) -> some View {
         if context.state.isPaused {
             Text(formatSeconds(context.state.pausedRemainingSeconds ?? 0))
+                .frame(maxWidth: .infinity, alignment: .center)
         } else {
             Text(timerInterval: Date.now...context.state.endDate, countsDown: true)
+                .frame(maxWidth: .infinity, alignment: .center)
         }
     }
     
@@ -136,9 +138,10 @@ struct FocusLockScreenView: View {
                         .foregroundStyle(.black.opacity(0.65))
                     
                     remainingTimeText
-                        .font(.title2.monospacedDigit())
+                        .font(.custom("pixelifySans", size: 30).monospacedDigit())
                         .fontWeight(.semibold)
                         .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
             }
             
@@ -164,8 +167,10 @@ struct FocusLockScreenView: View {
     private var remainingTimeText: some View {
         if context.state.isPaused {
             Text(formatSeconds(context.state.pausedRemainingSeconds ?? 0))
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(timerInterval: Date.now...context.state.endDate, countsDown: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     
