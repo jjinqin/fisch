@@ -9,53 +9,72 @@ import SwiftUI
 struct HomeView: View {
     @State private var isBlockingAppsEnabled = false
     
+    /// reflects the pet chosen in PetSelectionView
+    @Binding var selectedPet: String? //in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
+    
+    /// friendly display name per pet identifier — falls back to bird1's name for anything unrecognized
+    private var petDisplayName: String {
+        switch selectedPet {
+        case "cat1": return "cat pal"
+        case "dog1": return "dog pal"
+        default: return "chicky balls"
+        }
+    }
+    
     var body: some View {
         ZStack {
-            Color.cream
-                .ignoresSafeArea()
+            PixelShape()
+                .fill(Color.honey.opacity(0.4))
+                .frame(width: 300, height: 240)
+                .offset(x: 0, y: -160)
             
             VStack {
                 Spacer()
                 
-                
-                
-                Text("Chicky Balls")
+                Text(petDisplayName) //changed this to get the petdisplayname cuz it already matches and changes according to the petselection
                     .foregroundStyle(Color.ink)
-                    .font(.custom("Minecraft", size: 36))
+                    .font(.custom("Pixelify Sans", size: 36))
                     .padding()
-                Image("egg")
+                
+                Image(selectedPet ?? "bird1") //selectedPet here gets the binding we got from rootview to call the image
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 150, height: 150)
                 
+                Spacer()
+                
                 progressSection
                     .padding(.vertical, 10)
+                
                 //MARK: - Button
                 
-                Button("Start Focus") {
-                    //later: activate timer
+                Button {
+                    ///later: activate timer
+                } label: {
+                    Text("Start focus")
+                        .font(.custom("Pixelify Sans", size: 20))
+                        .foregroundStyle(.white)
+                        .fontWeight(.bold)
+                        .frame(maxWidth: 200)
+                        .padding(.vertical, 15)
                 }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 200, height: 55)
                 .background(Color.sage)
-                .clipShape(Capsule())
+                .clipShape(PixelShape())
+                .buttonBorderShape(.automatic)
                 .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
-                
-                .padding(.vertical, 10)
+                .padding(.vertical, 20)
                 
                 blockAppsSection
                 Spacer()
             }
             .padding(.horizontal, 44)
-            
         }
+        .background(Color.cream)
     }
     
     
-    
-    //MARK: - Progress Section
+    //MARK: - progress Section
     private var progressSection: some View {
         VStack(spacing: 4) {
             HStack {
@@ -63,16 +82,16 @@ struct HomeView: View {
                 Spacer()
                 Text("Next Form")
             }
-            .font(.custom("Minecraft", size: 12))
+            .font(.custom("Pixelify Sans", size: 12))
             
             ZStack {
                 Rectangle()
                     .foregroundStyle(Color.honey.opacity(0.35))
                     .frame(height:32)
-                    .clipShape(Capsule())
+                    .clipShape(PixelShape())
                 
                 Text("0 / 2 Hours")
-                    .font(.custom("Minecraft", size: 16))
+                    .font(.custom("Pixelify Sans", size: 16))
                 
                 
             }
@@ -86,7 +105,7 @@ struct HomeView: View {
             
             HStack {
                 Text("Block Apps")
-                    .font(.custom("Minecraft", size: 20))
+                    .font(.custom("Pixelify Sans", size: 20))
                 Spacer()
                 
                 Toggle("", isOn: $isBlockingAppsEnabled)
@@ -100,15 +119,13 @@ struct HomeView: View {
                         Spacer()
                         Text("No Apps Selected")
                             .foregroundStyle(.secondary)
-                        
-                            
                             .padding(.vertical, 12)
                         
                     }
                     Divider()
                         .padding(.horizontal, 18)
                     Button {
-                        //later for app selection
+                        ///later for app selection
                     }
                     label: {
                         HStack {
@@ -149,19 +166,16 @@ struct HomeView: View {
                 }
                 .padding(15)
                 .background(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-                
-                //                .background(Color.honey)
+                .clipShape(PixelShape())
             }
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 22)
         .background(Color.honey.opacity(0.35))
-        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .clipShape(PixelShape())
     }
-    
 }
 
 #Preview {
-    HomeView()
+    HomeView(selectedPet: .constant("bird1")) //this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
 }

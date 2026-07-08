@@ -18,19 +18,11 @@ struct OnboardingPage: Identifiable {
 
 struct OnboardingView: View {
     
-    @State private var appState: AppState = .onboarding
-    
-    //MARK: - onboarding pages
-    /// has the onboarding finished & refreshes the UI accordingly
-    @AppStorage("onboardingCompleted") private var isOnboardingCompleted: Bool = false
-    let onCompleted: () -> Void
+    //MARK: - onboarding pages -> renamed from onCompleted to make it easier cuz the button says "Get Started"
+    let onGetStarted: () -> Void
         
     /// hold current page index
     @State private var index = 0
-    
-    /// new state properties for pet selection flow
-    @State private var showPetSelection = false
-    @State private var selectedPet: String? = nil
     
     /// content within the pages
     let pages: [OnboardingPage] = [
@@ -52,7 +44,7 @@ struct OnboardingView: View {
                 label: {
                     Image(systemName: "chevron.backward")
                 }
-                .tint(Color(.black))
+                .tint(Color.black)
             }
             Spacer()
             /// includes the skip button on the first page - decided to remove
@@ -108,7 +100,7 @@ struct OnboardingView: View {
                 /// if index (i) is the same as the current page then width of pill will be 22 if not 8
                     .frame(width: i == index ? 22 : 8, height: 8)
                     .animation(.spring(), value: index)
-                    .foregroundStyle(.secondary.opacity(i == index ? 1 : 0.35))
+                    .foregroundStyle(Color.sage.opacity(i == index ? 1 : 0.35))
             }
         }
         .padding(.top, 4)
@@ -136,8 +128,7 @@ struct OnboardingView: View {
                 .buttonBorderShape(.automatic)
             } else {
                 Button {
-                    /// open the separate pet selection flow (Option 3)
-                    showPetSelection = true
+                    onGetStarted() //this getstarted button marks the finish of the onboardingview, this just closes the onboardingview after its down
                 } label: {
                     Text("get started")
                         .font(.custom("Pixelify Sans", size: 25))
@@ -170,20 +161,11 @@ struct OnboardingView: View {
             
             bottomBar
         }
-        .fullScreenCover(isPresented: $showPetSelection) {
-            PetSelectionView(selectedPet: $selectedPet) {
-                /// complete onboarding when the selection is confirmed
-                isOnboardingCompleted = true
-                onCompleted()
-            }
-//            onCancel: {
-//                // Allow user to dismiss and return to the last onboarding page
-//                showPetSelection = false
-//            }
-        }
+        .background(Color.cream)
+        //there used to be fullscreencover here, we removed it cuz we're using a page now for petselection
     }
 }
 
 #Preview {
-    OnboardingView(onCompleted: {})
+    OnboardingView(onGetStarted: {})
 }

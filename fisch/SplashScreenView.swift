@@ -17,7 +17,7 @@ struct SplashScreenView: View {
         VStack {
             Text("Fisch")
                 .font(.custom("Pixelify Sans", size: 55))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Color.black)
             
             Image("fisch")
                 .interpolation(.none)
@@ -31,12 +31,16 @@ struct SplashScreenView: View {
                 .font(.custom("Pixelify Sans", size: 55))
                 .foregroundStyle(Color.teal)
                 .fontWeight(.bold)
+            
+            Text("by flailures")
+                .font(.custom("Pixelify Sans", size: 16))
+                .foregroundStyle(Color.black)
         }
     }
     
     var body: some View {
         ZStack {
-            Color.black
+            Color.cream
                 .ignoresSafeArea()
             
             logoView
