@@ -10,8 +10,8 @@ import SwiftUI
 extension Color {
     static let cream = Color(hex: "FCEFD0")
     static let sage = Color(hex: "6FAF8F")
-    static let sky = Color(hex: "A9D7F5")
-    static let honey = Color(hex: "F3B562")
+    static let sky = Color(hex: "78C8FD")
+    static let honey = Color(hex: "F2DFB3")
     static let coral = Color(hex: "E86B6B")
     static let leaf = Color(hex: "5FAF6B")
     static let ink = Color(hex: "2E2E2E")

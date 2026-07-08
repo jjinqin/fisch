@@ -6,8 +6,6 @@
 //
 
 import SwiftUI
-import CoreImage
-import CoreImage.CIFilterBuiltins
 
 struct OnboardingPage: Identifiable {
     let id = UUID()

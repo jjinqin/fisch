@@ -8,20 +8,10 @@
 import SwiftUI
 
 struct ToggleView: View {
+    @State private var appState: AppState = .petCollection
     
-    @State private var areAppsBlocked = false
     var body: some View {
-        
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-            Toggle("Block Apps", isOn: $areAppsBlocked)
-                            .padding()
-            Text(areAppsBlocked ? "Apps are blocked" : "Apps are not blocked")
-        }
-        .padding()
+        Image("paw-inactive")
     }
 }
 
