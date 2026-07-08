@@ -19,6 +19,7 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
     @Published var selection: FamilyActivitySelection //this stores the app the user selected
     @Published var isFocusSessionActive: Bool = false
     @Published var remainingTime: TimeInterval = 0
+    @Published var authorizationStatus: AuthorizationStatus = AuthorizationCenter.shared.authorizationStatus // tracks whether the user has granted Screen Time access -- without this being .approved the picker shows categories with no apps inside
 
     private let store = ManagedSettingsStore() //this is gonna be used later to block the apps using store.shield.applications = sumnsumnsumn
     private let selectionKey = "familyControls.blockedAppsSelection"
@@ -70,6 +71,15 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
     func clearSelection() {
         updateSelection(FamilyActivitySelection())
     } //update the selection to empty
+
+    func requestAuthorization() async {
+        do {
+            try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+        } catch {
+            print("Screen Time authorization failed: \(error)")
+        }
+        authorizationStatus = AuthorizationCenter.shared.authorizationStatus
+    } // asks the user for permission first
 
     func startFocusSession(duration: TimeInterval) {
         timerTask?.cancel()
