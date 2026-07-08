@@ -1,0 +1,22 @@
+//
+//  FocusActivityAttributes.swift
+//  fisch
+//
+//  Created by Su-Yeon Lee on 7/7/26.
+//
+
+import ActivityKit
+import Foundation
+
+struct FocusActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        var endDate: Date
+        var pausedRemainingSeconds: TimeInterval?
+        var isPaused: Bool
+        var statusText: String
+    }
+    
+    var petName: String
+    var petImageName: String
+    var totalDurationSeconds: TimeInterval
+}
