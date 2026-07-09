@@ -35,14 +35,14 @@ struct fischwidgetLiveActivity: Widget {
                             .font(.headline)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .center)
-
+                        
                         remainingTimeText(context)
                             .font(.title3.monospacedDigit())
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity, alignment: .center)
-
+                        
                         Text(context.state.isPaused ? "Paused" : "Focusing")
-                            .font(.caption2)
+                            .font(.custom("Pixelify Sans", size: 12))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .foregroundStyle(.secondary)
@@ -59,8 +59,9 @@ struct fischwidgetLiveActivity: Widget {
                                 context.state.isPaused ? "Resume" : "Pause",
                                 systemImage: context.state.isPaused ? "play.fill" : "pause.fill"
                             )
+                            .font(.custom("Pixelify Sans", size: 14))
                         }
-
+                        
                         Button(intent: StopFocusIntent()) {
                             Label("Stop", systemImage: "xmark")
                         }
@@ -71,19 +72,21 @@ struct fischwidgetLiveActivity: Widget {
                 }
                 
             } compactLeading: {
-                remainingTimeText(context)
-                    .font(.caption.monospacedDigit())
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-                    .padding(.leading, 14)
-                
-            } compactTrailing: {
                 Image(context.attributes.petImageName)
                     .resizable()
                     .interpolation(.none)
                     .scaledToFit()
                     .frame(width: 22, height: 22)
                     .padding(.trailing, 14)
+                
+            } compactTrailing: {
+                remainingTimeText(context)
+                    .font(.caption.monospacedDigit())
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.leading, 14)
+                
+            
                 
             } minimal: {
                 Image(context.attributes.petImageName)
@@ -130,15 +133,15 @@ struct FocusLockScreenView: View {
                 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(context.attributes.petName)
-                        .font(.headline)
+                        .font(.custom("Pixelify Sans", size: 18))
                         .foregroundStyle(.black)
                     
                     Text(context.state.statusText)
-                        .font(.caption)
+                        .font(.custom("Pixelify Sans", size: 16))
                         .foregroundStyle(.black.opacity(0.65))
                     
                     remainingTimeText
-                        .font(.custom("pixelifySans", size: 30).monospacedDigit())
+                        .font(.custom("pixelify Sans", size: 30).monospacedDigit())
                         .fontWeight(.semibold)
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -151,6 +154,7 @@ struct FocusLockScreenView: View {
                         context.state.isPaused ? "Resume" : "Pause",
                         systemImage: context.state.isPaused ? "play.fill" : "pause.fill"
                     )
+                    .font(.custom("pixelify Sans", size: 10))
                 }
                 
                 Button(intent: StopFocusIntent()) {

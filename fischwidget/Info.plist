@@ -6,6 +6,10 @@
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
+		<key>Fonts provided by application</key>
+		<array>
+			<string>PixelifySans-VariableFont_wght.ttf</string>
+		</array>
 	</dict>
 </dict>
 </plist>
