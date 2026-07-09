@@ -8,12 +8,21 @@
 import SwiftUI
 
 struct BarnView: View {
+    @Environment(\.colorScheme) private var colorScheme /// color scheme for Dark Mode
+    private var collectionBackgroundImage: String {
+        colorScheme == .dark ? "petdex bg dark" : "petdex bg"
+    }
+    
+    private var foregroundTextColor: Color {
+        colorScheme == .dark ? .white : Color.ink
+    }
+    
     @Binding var appState: AppState /// same like in homeview we get this from rootview
     @Binding var selectedPet: String? /// same pattern as HomeView -- reads the pet chosen during onboarding so the barn shows the same pet instead of a hardcoded one
     
     var body: some View {
         ZStack {
-            Image("petdex bg")
+            Image(collectionBackgroundImage)
                 .resizable()
                 .scaledToFill()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -21,13 +30,13 @@ struct BarnView: View {
 
             VStack (spacing: 35) {
                 Text("Pet Collection")
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(foregroundTextColor)
                     .font(.custom("Pixelify Sans", size: 45))
                     .bold()
 
                 HStack {
                     Text("<")
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(foregroundTextColor)
                         .font(.custom("Pixelify Sans", size: 40))
                         .bold()
                     
@@ -42,7 +51,7 @@ struct BarnView: View {
                     Spacer()
 
                     Text(">")
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(foregroundTextColor)
                         .font(.custom("Pixelify Sans", size: 40))
                         .bold()
                 }

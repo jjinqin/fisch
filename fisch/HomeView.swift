@@ -11,6 +11,15 @@ import ManagedSettings /// needed for ApplicationToken / ActivityCategoryToken -
 /// defining the screens for the tabview
 
 struct HomeView: View {
+    @Environment(\.colorScheme) private var colorScheme /// color scheme for Dark Mode
+    private var backgroundImageName: String {
+        colorScheme == .dark ? "main bg dark" : "main bg"
+    }
+    private var foregroundTextColor: Color {
+        colorScheme == .dark ? .white : Color.ink
+    }
+    
+    
     @StateObject private var focusBlockManager = FocusBlockManager() /// this calls the focusblockmanager from the focusblockmanager code so it's callable here
     @State private var isAppPickerPresented = false /// used to open apppicker
     @State private var pickerSelection = FamilyActivitySelection() /// the picker's own local copy -> purely used to show the picked app in the ui
@@ -28,7 +37,7 @@ struct HomeView: View {
     
     var body: some View {
         ZStack {
-            Image("main bg")
+            Image(backgroundImageName)
                 .resizable()
                 .scaledToFill()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -36,7 +45,7 @@ struct HomeView: View {
             
             VStack(spacing: 0) {
                 Text(petDisplayName) ///changed this to get the petdisplayname cuz it already matches and changes according to the petselection
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(foregroundTextColor)
                     .font(.custom("Pixelify Sans", size: 36))
                     .padding()
                 
@@ -156,6 +165,7 @@ struct HomeView: View {
                     .clipShape(PixelShape())
                 
                 Text(focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime) left" : "0 / 2 Hours")
+                    .foregroundStyle(Color.ink)
                     .font(.custom("Pixelify Sans", size: 16))
             }
         }
@@ -171,6 +181,7 @@ struct HomeView: View {
                     .animation(.easeOut(duration: 0.2), value: focusBlockManager.isBlockingAppsEnabled)
                 
                 Text("Block Apps")
+                    .foregroundStyle(Color.ink)
                     .font(.custom("Pixelify Sans", size: 20))
                 Spacer()
                 
