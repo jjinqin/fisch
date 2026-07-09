@@ -46,22 +46,16 @@ struct PetSelectionView: View {
 
                 Spacer()
                 
-//                Button("confirm selection") {
-//                    guard selectedPet != nil else { return }
-//                    isOnboardingCompleted = true /// parent will push & present Homeview based on selected pet
-//                }
-//                .disabled(selectedPet == nil)
-//                .font(.custom("Pixelify Sans", size: 20))
-//                .fontWeight(.bold)
                 Button {
                     guard let selectedSpecies else { return }
                     petStore.selectStarter(selectedSpecies)
                     onConfirm()
                 } label: {
                     Text("Confirm selection")
-                        .font(.custom("Pixelify Sans", size: 20))
+                        .font(.custom("Pixelify Sans", size: 25))
+                        .foregroundStyle(.white)
                         .fontWeight(.bold)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: 270)
                         .padding(.vertical, 15)
                 }
                 .buttonStyle(PixelButtonStyle())
@@ -69,7 +63,13 @@ struct PetSelectionView: View {
 
             }
             .padding()
-            .background(Color.cream.ignoresSafeArea())
+            .background(
+                Image("onboarding bg")
+                    .resizable()
+                    .frame(width: 400, height: 620)
+                    .padding(.bottom, 80)
+            )
+            .background(Color.honey)
             .onAppear {
                 selectedSpecies = petStore.selectedSpecies
             }

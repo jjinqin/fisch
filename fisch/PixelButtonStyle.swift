@@ -62,20 +62,21 @@ struct PixelButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.custom("Pixelify Sans", size: 20))
-            .padding(12)
+            .padding(0)
             .background(
                 PixelShape()
-                    .stroke(Color.sage, lineWidth: 5)
+                    .fill(Color.sage)
+//                    .stroke(Color.sage, lineWidth: 5)
                     .scaleEffect(0.9)
             )
-            .overlay(
-                PixelShadow()
-                    .fill(Color.sage.opacity(0.3))
-            )
-            .overlay(
-                PixelShadow()
-                    .stroke(Color.sage.opacity(0.8), lineWidth: 9)
-            )
+//            .overlay(
+//                PixelShadow()
+//                    .fill(Color.sage.opacity(0.3))
+//            )
+//            .overlay(
+//                PixelShadow()
+//                    .stroke(Color.sage.opacity(0.8), lineWidth: 9)
+//            )
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
     }
 }
