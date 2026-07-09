@@ -10,6 +10,7 @@ import SwiftUI
 import Combine
 import FamilyControls
 import ManagedSettings
+import ActivityKit // needed to reach Activity<FocusActivityAttributes>.activities directly (for adopting a still-running Live Activity after a relaunch)
 
 /// in short what this class does -> handle all the blocked apps and also the timer logic if the timer is running/finished/etc
 
@@ -18,6 +19,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
     @Published var isBlockingAppsEnabled: Bool
     @Published var selection: FamilyActivitySelection ///this stores the app the user selected
     @Published var isFocusSessionActive: Bool = false
+    @Published var isSessionPaused: Bool = false /// tracks whether the session is currently paused -- can be set either from an in-app pause or from the Pause button on the Live Activity/Dynamic Island
     @Published var remainingTime: TimeInterval = 0
     @Published var authorizationStatus: AuthorizationStatus = AuthorizationCenter.shared.authorizationStatus /// tracks whether the user has granted Screen Time access -- without this being .approved the picker shows categories with no apps inside
 
@@ -26,7 +28,11 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
     private let toggleKey = "familyControls.blockAppsEnabled"
     private let sessionEndDateKey = "familyControls.focusSessionEndDate"
     private var sessionEndDate: Date? ///used for the timer so instead thinking ends in 2 hours, it thinks of it this way -> ends at 1:15 PM
+    private var pausedRemainingSeconds: TimeInterval? /// how much time was left the moment the session got paused
     private var timerTask: Task<Void, Never>? ///this is the countdown timer
+
+    private let liveActivityController = FocusLiveActivityController() /// kept as a stored property now instead of a throwaway local -- this is what lets the app actually stop/update the Live Activity later, instead of losing the reference the moment startFocusSession() returns
+    private var liveActivityObservationTask: Task<Void, Never>? /// listens for Pause/Resume/Stop taps that happen inside the Live Activity itself (a separate process) and mirrors them back into the app's own session state
 
     init() { ///init runs when you create FocusBlockManager() -> hence the name init short for initialize
         let defaults = UserDefaults.standard ///just a shortcut --> also userDefaults is a permanent storage for small pieces of data
@@ -54,7 +60,18 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         Task { [weak self] in /// this goes after init
             guard let self else { return }
             if self.isFocusSessionActive {
-                self.startTimerTask()
+                // if a Live Activity from this same session is still running (e.g. the app was force-quit
+                // and relaunched), adopt it so its Pause/Stop buttons stay connected to this fresh instance
+                if let existingActivity = Activity<FocusActivityAttributes>.activities.first {
+                    self.liveActivityController.adopt(existingActivity)
+                    await self.reconcile(with: existingActivity.content.state)
+                    if self.isFocusSessionActive, !self.isSessionPaused {
+                        self.startTimerTask()
+                    }
+                    self.observeLiveActivityUpdates()
+                } else {
+                    self.clearSessionState(preserveToggle: true)
+                }
             }
             self.syncShieldState()
         } /// think of this as a final check, after initializing everything if it's needed we start the timer again and block apps
@@ -64,6 +81,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
 
     deinit {
         timerTask?.cancel()
+        liveActivityObservationTask?.cancel()
     } /// if this disappear we stop timer otherwise keep it running
 
     func setBlockingAppsEnabled(_ enabled: Bool) {
@@ -101,25 +119,167 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
 
     func startFocusSession(duration: TimeInterval, petName: String, petImageName: String) {
         timerTask?.cancel()
+        liveActivityObservationTask?.cancel()
+        liveActivityObservationTask = nil
         isFocusSessionActive = true
+        isSessionPaused = false
+        pausedRemainingSeconds = nil
         remainingTime = duration
         sessionEndDate = Date().addingTimeInterval(duration)
         UserDefaults.standard.set(sessionEndDate, forKey: sessionEndDateKey)
         syncShieldState()
         startTimerTask()
         
-        //deliver the timer, pet info to Live Activity
-        FocusLiveActivityController().start(
-            durationSeconds: duration,
-            petName: petName,
-            petImageName: petImageName
-        )
-        
+        //deliver the timer, pet info to Live Activity, then start listening for Pause/Resume/Stop taps on it
+        Task { [weak self] in
+            guard let self else { return }
+            await self.liveActivityController.start(
+                durationSeconds: duration,
+                petName: petName,
+                petImageName: petImageName
+            )
+            self.observeLiveActivityUpdates()
+        }
+    }
+
+    /// lets the app itself pause the session (freezes the countdown and unblocks apps for the break) and mirrors that to the Live Activity
+    func pauseFocusSession() {
+        guard isFocusSessionActive, !isSessionPaused else { return }
+        timerTask?.cancel()
+        timerTask = nil
+
+        let remaining = max(0, sessionEndDate?.timeIntervalSinceNow ?? 0)
+        pausedRemainingSeconds = remaining
+        remainingTime = remaining
+        isSessionPaused = true
+        store.clearAllSettings() /// apps get unblocked for the duration of the break
+
+        Task { [weak self] in
+            await self?.liveActivityController.pause()
+        }
+    }
+
+    func togglePauseFocusSession() {
+        if isSessionPaused {
+            resumeFocusSession()
+        } else {
+            pauseFocusSession()
+        }
+    }
+
+    /// resumes a paused session, restarting the countdown from where it left off
+    func resumeFocusSession() {
+        guard isFocusSessionActive, isSessionPaused else { return }
+        let remaining = pausedRemainingSeconds ?? 0
+        guard remaining > 0 else {
+            endFocusSession()
+            return
+        }
+
+        let newEndDate = Date().addingTimeInterval(remaining)
+        sessionEndDate = newEndDate
+        UserDefaults.standard.set(newEndDate, forKey: sessionEndDateKey)
+        pausedRemainingSeconds = nil
+        isSessionPaused = false
+        syncShieldState()
+        startTimerTask()
+
+        Task { [weak self] in
+            await self?.liveActivityController.resume()
+        }
     }
 
     func endFocusSession() {
+        let activityID = liveActivityController.currentActivity?.id
         timerTask?.cancel()
         timerTask = nil
+        liveActivityObservationTask?.cancel()
+        liveActivityObservationTask = nil
+        clearSessionState(preserveToggle: true)
+
+        // properly end + dismiss the Live Activity whenever a session ends from the app's side --
+        // this covers both the in-app Stop button and the timer finishing naturally, and is exactly
+        // what was missing before, which is why a finished Live Activity was just left sitting there
+        Task { [weak self] in
+            await self?.liveActivityController.stop(activityID: activityID)
+        }
+    }
+
+    /// starts listening for changes made directly inside the Live Activity / Dynamic Island (Pause, Resume, Stop) --
+    /// those run in the widget extension process, so this is the only channel that lets the app find out about them
+    private func observeLiveActivityUpdates() {
+        liveActivityObservationTask?.cancel()
+        guard let activity = liveActivityController.currentActivity else { return }
+
+        liveActivityObservationTask = Task { [weak self] in
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {@MainActor [weak self] in
+                    for await content in activity.contentUpdates {
+                        guard let self, !Task.isCancelled else { return }
+                        await self.reconcile(with: content.state)
+                    }
+                }
+
+                group.addTask {@MainActor [weak self] in
+                    for await activityState in activity.activityStateUpdates {
+                        guard let self, !Task.isCancelled else { return }
+
+                        switch activityState {
+                        case .ended, .dismissed:
+                            self.reconcileActivityEnded()
+                            return
+                        default:
+                            break
+                        }
+                    }
+                }
+
+                await group.waitForAll()
+            }
+        }
+    }
+
+    /// mirrors a state change that originated in the Live Activity back into the app's own session
+    private func reconcile(with state: FocusActivityAttributes.ContentState) async {
+        guard isFocusSessionActive else { return }
+        liveActivityController.updateLatestState(state)
+
+        if state.statusText == "Stopped" {
+            // Stop was tapped on the Live Activity -- it already ended itself, so just fold that into
+            // the app's own state (stopping the timer, unblocking apps) without ending it a second time
+            reconcileActivityEnded()
+            return
+        }
+
+        if state.isPaused, !isSessionPaused {
+            // Pause was tapped on the Live Activity
+            timerTask?.cancel()
+            timerTask = nil
+            pausedRemainingSeconds = state.pausedRemainingSeconds
+            remainingTime = state.pausedRemainingSeconds ?? remainingTime
+            isSessionPaused = true
+            store.clearAllSettings()
+        } else if !state.isPaused {
+            // Resume was tapped on the Live Activity
+            sessionEndDate = state.endDate
+            UserDefaults.standard.set(state.endDate, forKey: sessionEndDateKey)
+            pausedRemainingSeconds = nil
+            let wasPaused = isSessionPaused
+            isSessionPaused = false
+            remainingTime = max(0, state.endDate.timeIntervalSinceNow)
+            syncShieldState()
+            if wasPaused {
+                startTimerTask()
+            }
+        }
+    }
+
+    private func reconcileActivityEnded() {
+        timerTask?.cancel()
+        timerTask = nil
+        liveActivityObservationTask?.cancel()
+        liveActivityObservationTask = nil
+        liveActivityController.discardWithoutEnding()
         clearSessionState(preserveToggle: true)
     }
 
@@ -194,7 +354,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
     }
 
     private func syncShieldState() {
-        guard isFocusSessionActive, isBlockingAppsEnabled, hasSelection else { /// checks everything from is session active, is blocking apps enabled, and if there's nothing selected at all,  if one of this is false then we don't block apps
+        guard isFocusSessionActive, !isSessionPaused, isBlockingAppsEnabled, hasSelection else { /// checks everything from is session active, is not currently paused, is blocking apps enabled, and if there's nothing selected at all, if one of this is false then we don't block apps
             store.clearAllSettings()
             return
         }
@@ -207,6 +367,8 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         timerTask?.cancel()
         timerTask = nil
         isFocusSessionActive = false
+        isSessionPaused = false
+        pausedRemainingSeconds = nil
         remainingTime = 0
         sessionEndDate = nil
         UserDefaults.standard.removeObject(forKey: sessionEndDateKey)

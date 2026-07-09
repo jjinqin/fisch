@@ -11,17 +11,22 @@ import ManagedSettings /// needed for ApplicationToken / ActivityCategoryToken -
 /// defining the screens for the tabview
 
 struct HomeView: View {
-    @StateObject private var focusBlockManager = FocusBlockManager() /// this calls the focusblockmanager from the focusblockmanager code so it's callable here
+    @ObservedObject var focusBlockManager: FocusBlockManager /// now passed in from RootView instead of created here -- keeps it as one persistent instance across tab switches, and lets the fisch:// deep links (Pause/Stop from the Live Activity) reach this exact running session
     @State private var isAppPickerPresented = false /// used to open apppicker
     @State private var pickerSelection = FamilyActivitySelection() /// the picker's own local copy -> purely used to show the picked app in the ui
     
     @Binding var selectedPet: String? ///in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
     @Binding var appState: AppState ///this was passed on from rootview so we can change the appstate
     
+    private var selectedPetImageName: String {
+        selectedPet ?? "bird1"
+    }
+
     private var petDisplayName: String {
         switch selectedPet {
-        case "cat1": return "cat pal"
-        case "dog1": return "dog pal"
+        case "cat1", "cat2", "cat3": return "meng"
+        case "dog1", "dog2", "dog3": return "doug"
+        case "fish1", "fish2", "fish3": return "fih"
         default: return "chicky balls"
         }
     }
@@ -40,7 +45,7 @@ struct HomeView: View {
                     .font(.custom("Pixelify Sans", size: 36))
                     .padding()
                 
-                Image(selectedPet ?? "bird1") ///selectedPet here gets the binding we got from rootview to call the image
+                Image(selectedPetImageName) ///selectedPet here gets the binding we got from rootview to call the image
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
@@ -52,27 +57,66 @@ struct HomeView: View {
                 
                 //MARK: - Button
                 
-                Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                        if focusBlockManager.isFocusSessionActive {
-                            focusBlockManager.endFocusSession() /// stops the timer and immediately clears the shield, unblocking apps
-                        } else {
-                            focusBlockManager.startFocusSession(duration: 2 * 60 * 60, petName: "Chicky Balls", petImageName: "bird1") ///-> this is where the focustimer duration goes in later
+                if focusBlockManager.isFocusSessionActive {
+                    HStack(spacing: 12) {
+                        Button {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                                focusBlockManager.togglePauseFocusSession() /// pauses if running, resumes if paused -- this is the in-app control the Live Activity's Pause button now just opens the app to reach
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: focusBlockManager.isSessionPaused ? "play.fill" : "pause.fill")
+                                Text(focusBlockManager.isSessionPaused ? "Resume" : "Pause")
+                            }
+                            .font(.custom("Pixelify Sans", size: 18))
+                            .foregroundStyle(.white)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
                         }
+                        .background(Color.leaf)
+                        .clipShape(PixelShape())
+                        .shadow(color: Color.primary.opacity(0.2), radius: 12, x: 0, y: 3)
+                        
+                        Button {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                                focusBlockManager.endFocusSession() /// stops the timer and immediately clears the shield, unblocking apps -- same as what the Live Activity's Stop button now opens the app to trigger
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "stop.fill")
+                                Text("Stop")
+                            }
+                            .font(.custom("Pixelify Sans", size: 18))
+                            .foregroundStyle(.white)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
+                        }
+                        .background(Color.coral)
+                        .clipShape(PixelShape())
+                        .shadow(color: Color.primary.opacity(0.25), radius: 18, x: 0, y: 4)
                     }
-                } label: {
-                    Text(focusBlockManager.isFocusSessionActive ? "Stop" : "Start focus")
-                        .font(.custom("Pixelify Sans", size: 20))
-                        .foregroundStyle(.white)
-                        .fontWeight(.bold)
-                        .frame(maxWidth: 200)
-                        .padding(.vertical, 15)
+                    .padding(.bottom, 20)
+                } else {
+                    Button {
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                            focusBlockManager.startFocusSession(duration: 60 * 60, petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet the user picked instead of a hardcoded chicky balls/bird1, so the Live Activity shows the right animal
+                        }
+                    } label: {
+                        Text("Start focus")
+                            .font(.custom("Pixelify Sans", size: 20))
+                            .foregroundStyle(.white)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: 200)
+                            .padding(.vertical, 15)
+                    }
+                    .background(Color.sage)
+                    .clipShape(PixelShape())
+                    .buttonBorderShape(.automatic)
+                    .shadow(color: Color.primary.opacity(0.25), radius: 18, x: 0, y: 4)
+                    .padding(.bottom, 20)
                 }
-                .background(focusBlockManager.isFocusSessionActive ? Color.coral : Color.sage)
-                .clipShape(PixelShape())
-                .buttonBorderShape(.automatic)
-                .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
-                .padding(.bottom, 20)
                 
                 blockAppsSection
                     .padding(.bottom, 30)
@@ -155,7 +199,7 @@ struct HomeView: View {
                     .frame(height:32)
                     .clipShape(PixelShape())
                 
-                Text(focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime) left" : "0 / 2 Hours")
+                Text(focusBlockManager.isSessionPaused ? "Paused \u{2013} \(focusBlockManager.formattedRemainingTime) left" : (focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime) left" : "0 / 2 Hours")) /// also reflects a pause that came from the Live Activity, not just ones started in-app
                     .font(.custom("Pixelify Sans", size: 16))
             }
         }
@@ -311,5 +355,5 @@ private struct RowPressStyle: ButtonStyle {
 
 
 #Preview {
-    HomeView(selectedPet: .constant("bird1"), appState: .constant(.home)) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
+    HomeView(focusBlockManager: FocusBlockManager(), selectedPet: .constant("bird1"), appState: .constant(.home)) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
 }
