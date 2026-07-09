@@ -47,7 +47,7 @@ struct fischwidgetLiveActivity: Widget {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
 
-                        Text(context.state.isPaused ? "taking a break" : "focus mode")
+                        Text(context.state.isCompleted ? "session complete" : context.state.isPaused ? "taking a break" : "focus mode")
                             .font(.custom("Pixelify Sans", size: 11))
                             .foregroundStyle(.white.opacity(0.62))
                             .lineLimit(1)
@@ -56,27 +56,38 @@ struct fischwidgetLiveActivity: Widget {
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 10) {
-                        Link(destination: URL(string: "fisch://pause")!) {
-                            islandControlLabel(
-                                context.state.isPaused ? "Resume" : "Pause",
-                                systemImage: context.state.isPaused ? "play.fill" : "pause.fill"
-                            )
+                    if context.state.isCompleted {
+                        Link(destination: URL(string: "fisch://done")!) {
+                            HStack {
+                                Image(systemName: "checkmark.circle.fill")
+                                Text("Tap to open Fisch")
+                            }
+                            .font(.custom("Pixelify Sans", size: 14))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .background(Color.fischSage, in: Capsule())
                         }
-                        .foregroundStyle(.white)
-                        .background(Color.fischSage, in: Capsule())
-
-                        Link(destination: URL(string: "fisch://stop")!) {
-                            islandControlLabel("Stop", systemImage: "xmark")
+                    } else {
+                        HStack(spacing: 10) {
+                            HStack(spacing: 10) {
+                                Link(destination: URL(string: "fisch://pause")!) {
+                                    islandControlLabel(
+                                        context.state.isPaused ? "Resume" : "Pause",
+                                        systemImage: context.state.isPaused ? "play.fill" : "pause.fill"
+                                    )
+                                }
+                                .foregroundStyle(.white)
+                                .background(Color.fischSage, in: Capsule())
+                                Link(destination: URL(string: "fisch://stop")!) {
+                                    islandControlLabel("Stop", systemImage: "stop.fill")
+                                }
+                                .foregroundStyle(.white)
+                                .background(Color.fischCoral, in: Capsule())
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.top, 8)
                         }
-                        .foregroundStyle(.white)
-                        .background(Color.fischCoral, in: Capsule())
                     }
-                    // these are just Links now (fisch://pause, fisch://stop) -- tapping either simply opens
-                    // the app, where the actual pause/resume/stop happens. No more running logic in this
-                    // process at all, which is what was making this unreliable before.
-                    .padding(.horizontal, 6)
-                    .padding(.top, 8)
                 }
 
             } compactLeading: {
@@ -110,7 +121,7 @@ struct fischwidgetLiveActivity: Widget {
         alignment: HorizontalAlignment
     ) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(context.state.isPaused ? "Paused" : "Time left")
+            Text(context.state.isCompleted ? "Finished!" : context.state.isPaused ? "Paused" : "Time left")
                 .font(.custom("Pixelify Sans", size: 11))
                 .foregroundStyle(.white.opacity(0.6))
                 .frame(width: 66, alignment: .center)
@@ -137,10 +148,15 @@ struct fischwidgetLiveActivity: Widget {
     private func remainingTimeText(
         _ context: ActivityViewContext<FocusActivityAttributes>
     ) -> some View {
-        if context.state.isPaused {
+        if context.state.isCompleted {
+            Text("DONE!")
+        }
+        else if context.state.isPaused {
             Text(formatSeconds(context.state.pausedRemainingSeconds ?? 0))
-        } else {
-            Text(timerInterval: Date.now...context.state.endDate, countsDown: true)
+        }
+        else {
+            Text(timerInterval: Date.now...context.state.endDate,
+                 countsDown: true)
         }
     }
 
@@ -166,7 +182,7 @@ struct FocusLockScreenView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
-                Text(context.state.isPaused ? "Paused" : "Focusing")
+                Text(context.state.isCompleted ? "Finished!" : context.state.isPaused ? "Paused" : "Focusing")
                     .font(.custom("Pixelify Sans", size: 12))
                     .foregroundStyle(Color.fischInk.opacity(0.55))
                     .background(Capsule().fill(Color.white.opacity(0.55)))
@@ -179,7 +195,15 @@ struct FocusLockScreenView: View {
 
             Spacer(minLength: 4)
 
-            controls
+            if context.state.isCompleted {
+                Text("Tap to return to fisch")
+                    .font(.custom("Pixelify Sans", size: 13))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color.fischInk)
+            }
+            else {
+                controls
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
@@ -206,23 +230,27 @@ struct FocusLockScreenView: View {
             }
 
             Link(destination: URL(string: "fisch://stop")!) {
-                Image(systemName: "xmark")
+                Image(systemName: "stop.fill")
                     .font(.system(size: 13, weight: .bold))
                     .frame(width: 34, height: 34)
                     .foregroundStyle(.white)
                     .background(Color.fischCoral, in: Circle())
             }
         }
-        // plain deep links now -- tapping either just opens the app (fisch://pause / fisch://stop),
-        // and RootView's onOpenURL does the actual pause/resume/stop from inside the running app
     }
 
     @ViewBuilder
     private var remainingTimeText: some View {
-        if context.state.isPaused {
+        if context.state.isCompleted {
+            Text("DONE!")
+        } else if context.state.isPaused {
             Text(formatSeconds(context.state.pausedRemainingSeconds ?? 0))
         } else {
-            Text(timerInterval: Date.now...context.state.endDate, countsDown: true, showsHours: false)
+            Text(
+                timerInterval: Date.now...context.state.endDate,
+                countsDown: true,
+                showsHours: false
+            )
         }
     }
     
@@ -254,6 +282,7 @@ extension FocusActivityAttributes.ContentState {
             endDate: Date().addingTimeInterval(3600),
             pausedRemainingSeconds: nil,
             isPaused: false,
+            isCompleted: false,
             statusText: "Focusing"
         )
     }
@@ -263,16 +292,29 @@ extension FocusActivityAttributes.ContentState {
             endDate: Date().addingTimeInterval(3600),
             pausedRemainingSeconds: 1800,
             isPaused: true,
+            isCompleted: false,
             statusText: "Paused"
         )
     }
+    
+    static var completedPreview: FocusActivityAttributes.ContentState {
+        .init(
+            endDate: Date(),
+            pausedRemainingSeconds: 0,
+            isPaused: false,
+            isCompleted: true,
+            statusText: "Done!"
+        )
+    }
 }
+
 
 #Preview("Live Activity", as: .content, using: FocusActivityAttributes.preview) {
     fischwidgetLiveActivity()
 } contentStates: {
     FocusActivityAttributes.ContentState.runningPreview
     FocusActivityAttributes.ContentState.pausedPreview
+    FocusActivityAttributes.ContentState.completedPreview
 }
 
 #Preview("Dynamic Island Expanded", as: .dynamicIsland(.expanded), using: FocusActivityAttributes.preview) {
@@ -280,6 +322,7 @@ extension FocusActivityAttributes.ContentState {
 } contentStates: {
     FocusActivityAttributes.ContentState.runningPreview
     FocusActivityAttributes.ContentState.pausedPreview
+    FocusActivityAttributes.ContentState.completedPreview
 }
 
 #Preview("Dynamic Island Compact", as: .dynamicIsland(.compact), using: FocusActivityAttributes.preview) {
@@ -287,6 +330,7 @@ extension FocusActivityAttributes.ContentState {
 } contentStates: {
     FocusActivityAttributes.ContentState.runningPreview
     FocusActivityAttributes.ContentState.pausedPreview
+    FocusActivityAttributes.ContentState.completedPreview
 }
 
 #Preview("Dynamic Island Minimal", as: .dynamicIsland(.minimal), using: FocusActivityAttributes.preview) {
@@ -294,5 +338,6 @@ extension FocusActivityAttributes.ContentState {
 } contentStates: {
     FocusActivityAttributes.ContentState.runningPreview
     FocusActivityAttributes.ContentState.pausedPreview
+    FocusActivityAttributes.ContentState.completedPreview
 }
 

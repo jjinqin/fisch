@@ -40,6 +40,7 @@ final class FocusLiveActivityController {
             endDate: endDate,
             pausedRemainingSeconds: nil,
             isPaused: false,
+            isCompleted: false,
             statusText: "Focusing"
         )
 
@@ -84,6 +85,7 @@ final class FocusLiveActivityController {
             endDate: latestState.endDate,
             pausedRemainingSeconds: remainingSeconds,
             isPaused: true,
+            isCompleted: false,
             statusText: "Paused"
         )
 
@@ -109,6 +111,7 @@ final class FocusLiveActivityController {
             endDate: newEndDate,
             pausedRemainingSeconds: nil,
             isPaused: false,
+            isCompleted: false,
             statusText: "Focusing"
         )
 
@@ -120,6 +123,29 @@ final class FocusLiveActivityController {
         )
 
         self.latestState = resumedState
+    }
+    
+    func complete() async {
+        guard let activity else {
+            return
+        }
+
+        let completedState = FocusActivityAttributes.ContentState(
+            endDate: Date(),
+            pausedRemainingSeconds: 0,
+            isPaused: false,
+            isCompleted: true,
+            statusText: "Done!"
+        )
+
+        await activity.update(
+            ActivityContent(
+                state: completedState,
+                staleDate: nil
+            )
+        )
+
+        self.latestState = completedState
     }
 
     func stop(activityID: String? = nil) async {
@@ -137,6 +163,7 @@ final class FocusLiveActivityController {
             endDate: Date(),
             pausedRemainingSeconds: 0,
             isPaused: true,
+            isCompleted: false,
             statusText: "Stopped"
         )
 
