@@ -7,15 +7,26 @@ final class FocusLiveActivityController {
     private var activity: Activity<FocusActivityAttributes>?
     private var latestState: FocusActivityAttributes.ContentState?
 
+    /// exposed so FocusBlockManager can listen to activity.contentUpdates and react when Pause/Resume/Stop
+    /// gets tapped inside the Live Activity or Dynamic Island -- that happens in a separate process (the widget
+    /// extension), so this is the only way the app finds out about it
+    var currentActivity: Activity<FocusActivityAttributes>? { activity }
+
     func start(
         durationSeconds: TimeInterval,
         petName: String,
         petImageName: String
-    ) {
+    ) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             print("Live Activities are not enabled.")
             return
         }
+
+        // clears out anything left over from a previous session that never got a chance to end properly --
+        // e.g. the app was force-quit mid-session, or the timer finished while we weren't observing it yet.
+        // starting a fresh session on top of a stale, still-running activity is exactly what caused the
+        // Live Activity to "bug out" when restarting after a finished timer
+        await endAllExistingActivities()
 
         let endDate = Date().addingTimeInterval(durationSeconds)
 
@@ -48,6 +59,18 @@ final class FocusLiveActivityController {
         } catch {
             print("Failed to start Live Activity: \(error)")
         }
+    }
+
+    /// picks up an already-running activity, e.g. right after the app relaunches while a session was still active.
+    /// without this, a relaunch would leave the Live Activity's own Pause/Stop buttons permanently disconnected
+    /// from the freshly-created FocusBlockManager until the next time a session is started
+    func adopt(_ activity: Activity<FocusActivityAttributes>) {
+        self.activity = activity
+        self.latestState = activity.content.state
+    }
+
+    func updateLatestState(_ state: FocusActivityAttributes.ContentState) {
+        latestState = state
     }
 
     func pause() async {
@@ -99,8 +122,14 @@ final class FocusLiveActivityController {
         self.latestState = resumedState
     }
 
-    func stop() async {
-        guard let activity else {
+    func stop(activityID: String? = nil) async {
+        guard let activityToEnd = activity, activityID == nil || activityToEnd.id == activityID else {
+            // still worth a defensive sweep in case our own reference fell out of sync with reality
+            if let activityID {
+                await endExistingActivity(withID: activityID)
+            } else {
+                await endAllExistingActivities()
+            }
             return
         }
 
@@ -111,15 +140,34 @@ final class FocusLiveActivityController {
             statusText: "Stopped"
         )
 
-        await activity.end(
+        activity = nil
+        latestState = nil
+
+        await activityToEnd.end(
             ActivityContent(
                 state: finalState,
                 staleDate: nil
             ),
             dismissalPolicy: .immediate
         )
+    }
 
+    /// used when the Live Activity already ended itself (e.g. the Stop button was tapped inside the widget) --
+    /// we just need to forget our own reference, not end it a second time
+    func discardWithoutEnding() {
         self.activity = nil
         self.latestState = nil
+    }
+
+    private func endAllExistingActivities() async {
+        for activity in Activity<FocusActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    private func endExistingActivity(withID activityID: String) async {
+        for activity in Activity<FocusActivityAttributes>.activities where activity.id == activityID {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
     }
 }
