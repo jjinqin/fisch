@@ -11,6 +11,25 @@ import ManagedSettings /// needed for ApplicationToken / ActivityCategoryToken -
 /// defining the screens for the tabview
 
 struct HomeView: View {
+    @Environment(\.colorScheme) private var colorScheme /// color scheme for dark mode
+    
+    private var backgroundImageName: String {
+        colorScheme == .dark ? "main bg dark" : "main bg"
+    } /// dark mode background
+    
+    private var foregroundTextColor: Color {
+        colorScheme == .dark ? .white : Color.ink
+    }
+    
+    private var homeTabTint: Color {
+        colorScheme == .dark ? Color.ink : Color.sky
+    }
+
+    private var pawTabTint: Color {
+        colorScheme == .dark ? Color.ink.opacity(0.85) : Color.white
+    }
+    
+    
     @ObservedObject var focusBlockManager: FocusBlockManager /// now passed in from RootView instead of created here -- keeps it as one persistent instance across tab switches, and lets the fisch:// deep links (Pause/Stop from the Live Activity) reach this exact running session
     @State private var isAppPickerPresented = false /// used to open apppicker
     @State private var pickerSelection = FamilyActivitySelection() /// the picker's own local copy -> purely used to show the picked app in the ui
@@ -34,7 +53,7 @@ struct HomeView: View {
     
     var body: some View {
         ZStack {
-            Image("main bg")
+            Image(backgroundImageName)
                 .resizable()
                 .scaledToFill()
                 .scaleEffect(1.1)
@@ -44,7 +63,7 @@ struct HomeView: View {
                         
             VStack(spacing: 0) {
                 Text(petDisplayName) ///changed this to get the petdisplayname cuz it already matches and changes according to the petselection
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(foregroundTextColor)
                     .font(.custom("Pixelify Sans", size: 36))
                     .padding(.top, -70)
                 
@@ -187,7 +206,7 @@ struct HomeView: View {
             }
             .buttonStyle(.borderedProminent)
             .clipShape(.circle)
-            .tint(.sky)
+            .tint(homeTabTint)
             
             Button {
                 withAnimation(.easeInOut(duration: 0.35)) {
@@ -199,7 +218,7 @@ struct HomeView: View {
             }
             .buttonStyle(.borderedProminent)
             .clipShape(.circle)
-            .tint(.white)
+            .tint(pawTabTint)
             
         }
     }
@@ -210,13 +229,14 @@ struct HomeView: View {
             
             HStack {
                 Text("first")
+                    .foregroundStyle(foregroundTextColor)
                     .fontWeight(.semibold)
                 Spacer()
                 Text("second")
                     .fontWeight(.semibold)
             }
             .font(.custom("Pixelify Sans", size: 18))
-            .foregroundStyle(Color.black)
+            .foregroundStyle(foregroundTextColor)
             
             ZStack {
                 Rectangle()
@@ -227,6 +247,7 @@ struct HomeView: View {
                 Text(focusBlockManager.isSessionPaused ? "Paused \u{2013} \(focusBlockManager.formattedRemainingTime) left" : (focusBlockManager.isFocusSessionActive ? "𖡼.𖤣𖥧𖡼.𖤣𖥧   gaining EXP  𖡼.𖤣𖥧𖡼.𖤣𖥧" : "0 / 2 Hours")) /// also reflects a pause that came from the Live Activity, not just ones started in-app
                     .font(.custom("Pixelify Sans", size: 16))
                     .fontWeight(.semibold)
+                    .foregroundStyle(Color.ink)
             }
         }
     }
@@ -242,6 +263,7 @@ struct HomeView: View {
                 
                 Text("Block Apps")
                     .font(.custom("Pixelify Sans", size: 20))
+                    .foregroundStyle(Color.ink)
                 Spacer()
                 
                 Toggle("", isOn: Binding(
