@@ -13,6 +13,7 @@ struct FocusActivityAttributes: ActivityAttributes {
         var endDate: Date
         var pausedRemainingSeconds: TimeInterval?
         var isPaused: Bool
+        var isCompleted: Bool
         var statusText: String
     }
     

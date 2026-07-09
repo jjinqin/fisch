@@ -3,8 +3,8 @@ import SwiftUI
 struct PetSelectionView: View {
 //    @Environment(\.dismiss) private var dismiss
 
-    ///Binding to reflect a selected pet identifier/name (placeholder)
-    @Binding var selectedPet: String?
+    @ObservedObject var petStore: PetStore
+    @State private var selectedSpecies: PetSpecies?
 
     ///Callbacks
     let onConfirm: () -> Void
@@ -12,16 +12,18 @@ struct PetSelectionView: View {
     //MARK: - pet button
     @ViewBuilder
     ///changes view when the button is pressed on
-    private func petButton(_ name: String) -> some View {
+    private func petButton(_ species: PetSpecies) -> some View {
+        let previewPet = PetProgress(species: species)
+
         Button {
-            selectedPet = name
+            selectedSpecies = species
         } label: {
-            Image(name)
+            Image(previewPet.assetName)
                 .interpolation(.none) /// keeps pixel art clean at any size
                 .font(.custom("Pixelify Sans", size: 18))
                 .padding()
                 .frame(maxWidth: .infinity)
-                .scaleEffect(selectedPet == name ? 3 : 2)
+                .scaleEffect(selectedSpecies == species ? 3 : 2)
         }
         .buttonStyle(.plain)
 //        .scaledToFit()
@@ -37,9 +39,9 @@ struct PetSelectionView: View {
 
                 ///Simple placeholder choices
                 HStack(spacing: 16) {
-                    petButton("cat1")
-                    petButton("dog1")
-                    petButton("bird1")
+                    petButton(.cat)
+                    petButton(.dog)
+                    petButton(.bird)
                 }
 
                 Spacer()
@@ -52,7 +54,8 @@ struct PetSelectionView: View {
 //                .font(.custom("Pixelify Sans", size: 20))
 //                .fontWeight(.bold)
                 Button {
-                    guard selectedPet != nil else { return }
+                    guard let selectedSpecies else { return }
+                    petStore.selectStarter(selectedSpecies)
                     onConfirm()
                 } label: {
                     Text("Confirm selection")
@@ -62,14 +65,17 @@ struct PetSelectionView: View {
                         .padding(.vertical, 15)
                 }
                 .buttonStyle(PixelButtonStyle())
-                .disabled(selectedPet == nil)
+                .disabled(selectedSpecies == nil)
 
             }
             .padding()
             .background(Color.cream.ignoresSafeArea())
+            .onAppear {
+                selectedSpecies = petStore.selectedSpecies
+            }
     }
 }
 
 #Preview {
-    PetSelectionView(selectedPet: .constant(nil)) { }
+    PetSelectionView(petStore: PetStore()) { }
 }

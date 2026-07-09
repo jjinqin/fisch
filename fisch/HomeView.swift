@@ -12,24 +12,25 @@ import ManagedSettings /// needed for ApplicationToken / ActivityCategoryToken -
 
 struct HomeView: View {
     @ObservedObject var focusBlockManager: FocusBlockManager /// now passed in from RootView instead of created here -- keeps it as one persistent instance across tab switches, and lets the fisch:// deep links (Pause/Stop from the Live Activity) reach this exact running session
+    @ObservedObject var petStore: PetStore
     @State private var isAppPickerPresented = false /// used to open apppicker
     @State private var pickerSelection = FamilyActivitySelection() /// the picker's own local copy -> purely used to show the picked app in the ui
     
-    @Binding var selectedPet: String? ///in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
     @Binding var appState: AppState ///this was passed on from rootview so we can change the appstate
     @State private var selectedMinutes = 15
     
+    @State private var showReminder = false
+    
+    private var selectedPet: PetProgress {
+        petStore.selectedPet
+    }
+
     private var selectedPetImageName: String {
-        selectedPet ?? "bird1"
+        selectedPet.assetName
     }
 
     private var petDisplayName: String {
-        switch selectedPet {
-        case "cat1", "cat2", "cat3": return "meng"
-        case "dog1", "dog2", "dog3": return "doug"
-        case "fish1", "fish2", "fish3": return "fih"
-        default: return "chicky balls"
-        }
+        selectedPet.displayName
     }
     
     var body: some View {
@@ -48,7 +49,7 @@ struct HomeView: View {
                     .font(.custom("Pixelify Sans", size: 36))
                     .padding(.top, -70)
                 
-                Image(selectedPetImageName) ///selectedPet here gets the binding we got from rootview to call the image
+                Image(selectedPetImageName) ///the image now comes from PetModels, so it can evolve from stage 1 -> 2 -> 3
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
@@ -123,8 +124,16 @@ struct HomeView: View {
                     .padding(.bottom, 20)
                 } else {
                     Button {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                            focusBlockManager.startFocusSession(duration: TimeInterval(selectedMinutes * 60), petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet the user picked instead of a hardcoded chicky balls/bird1, so the Live Activity shows the right animal
+                        showReminder = true
+
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                            withAnimation {
+                                showReminder = false
+                            }
+                            
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                                focusBlockManager.startFocusSession(duration: TimeInterval(selectedMinutes), petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet selected in PetModels, so the Live Activity shows the right animal
+                            }
                         }
                     } label: {
                         Text("Start focus")
@@ -169,6 +178,12 @@ struct HomeView: View {
                 tabBarButtons
                     .padding(.bottom, 60)
             }
+            
+            if showReminder {
+                ReminderView()
+                    .transition(.opacity)
+                    .zIndex(100)
+            }
         }
     }
     
@@ -205,30 +220,65 @@ struct HomeView: View {
     }
 
     //MARK: - progress Section
+    /// real XP bar now -- the fill width is driven directly by selectedPet.progressToNextStage (0...1),
+    /// so it visually tracks the pet's actual progress toward evolving, like an exp bar in a game.
+    /// Since HomeView reads petStore.selectedPet and petStore is @ObservedObject, awarding XP when a
+    /// focus session ends (RootView -> petStore.awardFocusXP) republishes the pet, which changes this
+    /// value and the `.animation(value:)` below animates the bar filling up to match.
     private var progressSection: some View {
-        VStack(spacing: 5) {
-            
+        VStack(spacing: 6) {
             HStack {
-                Text("first")
-                    .fontWeight(.semibold)
+                Text(selectedPet.stage.label)
                 Spacer()
-                Text("second")
-                    .fontWeight(.semibold)
+                Text(selectedPet.stage.nextStage?.label ?? "max")
             }
-            .font(.custom("Pixelify Sans", size: 18))
-            .foregroundStyle(Color.black)
-            
-            ZStack {
-                Rectangle()
-                    .foregroundStyle(Color.honey)
-                    .frame(height:32)
-                    .clipShape(PixelShape())
+            .font(.custom("Pixelify Sans", size: 16))
+            .foregroundStyle(Color.ink.opacity(0.75))
 
-                Text(focusBlockManager.isSessionPaused ? "Paused \u{2013} \(focusBlockManager.formattedRemainingTime) left" : (focusBlockManager.isFocusSessionActive ? "𖡼.𖤣𖥧𖡼.𖤣𖥧   gaining EXP  𖡼.𖤣𖥧𖡼.𖤣𖥧" : "0 / 2 Hours")) /// also reflects a pause that came from the Live Activity, not just ones started in-app
-                    .font(.custom("Pixelify Sans", size: 16))
-                    .fontWeight(.semibold)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .foregroundStyle(Color.honey)
+                        .clipShape(PixelShape())
+
+                    Rectangle()
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color.sky, Color.sage],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(12, geo.size.width * selectedPet.progressToNextStage))
+                        .clipShape(PixelShape())
+                        .padding(3)
+                        .animation(.easeInOut(duration: 0.8), value: selectedPet.progressToNextStage)
+
+                    Text(progressText) /// also reflects a pause that came from the Live Activity, not just ones started in-app
+                        .font(.custom("Pixelify Sans", size: 16))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.ink)
+                        .frame(maxWidth: .infinity)
+                }
             }
+            .frame(height: 32)
         }
+    }
+
+    private var progressText: String {
+        if focusBlockManager.isSessionPaused {
+            return "Paused \u{2013} \(focusBlockManager.formattedRemainingTime) left"
+        }
+
+        if focusBlockManager.isFocusSessionActive {
+            return "𖡼.𖤣𖥧𖡼.𖤣𖥧 gaining EXP 𖡼.𖤣𖥧𖡼.𖤣𖥧"
+        }
+
+        if selectedPet.hasReachedFinalStage {
+            return "\(selectedPet.stage.label) / max"
+        }
+
+        return selectedPet.xpProgressText
     }
     
     //MARK: - BlockApps Section
@@ -381,5 +431,5 @@ private struct RowPressStyle: ButtonStyle {
 
 
 #Preview {
-    HomeView(focusBlockManager: FocusBlockManager(), selectedPet: .constant("bird1"), appState: .constant(.home)) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
+    HomeView(focusBlockManager: FocusBlockManager(), petStore: PetStore(), appState: .constant(.home)) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
 }
