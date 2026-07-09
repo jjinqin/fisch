@@ -48,6 +48,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				FocusActivityAttributes.swift,
+				Localizable.xcstrings,
 				"PixelifySans-VariableFont_wght.ttf",
 			);
 			target = C8B275632FED2B6000569D95 /* fischwidgetExtension */;
