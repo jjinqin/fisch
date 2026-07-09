@@ -163,7 +163,7 @@ struct HomeView: View {
                             }
                             
                             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                                focusBlockManager.startFocusSession(duration: TimeInterval(selectedMinutes), petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet selected in PetModels, so the Live Activity shows the right animal
+                                focusBlockManager.startFocusSession(duration: TimeInterval(selectedMinutes * 60), petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet selected in PetModels, so the Live Activity shows the right animal
                             }
                         }
                     } label: {
