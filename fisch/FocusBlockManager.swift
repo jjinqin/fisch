@@ -84,6 +84,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         liveActivityObservationTask?.cancel()
     } /// if this disappear we stop timer otherwise keep it running
 
+    //MARK: - function for blocking apps
     func setBlockingAppsEnabled(_ enabled: Bool) {
         isBlockingAppsEnabled = enabled /// this is used for the UI to show the picker
         UserDefaults.standard.set(enabled, forKey: toggleKey) /// and this saves it -> the one before where we want to keep it over the session
@@ -95,6 +96,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         } /// only block apps if focussession is active else clear remove shield
     }
 
+    //MARK: - function for updating pet selection
     func updateSelection(_ newSelection: FamilyActivitySelection) {
         selection = newSelection
         FocusBlockManager.saveSelection(newSelection, defaults: .standard, key: selectionKey)
@@ -104,10 +106,12 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         }
     } /// this function runs after the picker closes -> after the picker closes it keeps all the apps the user selected and put it into selections putting it into userdefaults
 
+    //MARK: - clearing app selection
     func clearSelection() {
         updateSelection(FamilyActivitySelection())
     } ///update the selection to empty
 
+    //MARK: - to request permission on blocking apps
     func requestAuthorization() async {
         do {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
@@ -115,8 +119,11 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
             print("Screen Time authorization failed: \(error)")
         }
         authorizationStatus = AuthorizationCenter.shared.authorizationStatus
-    } /// asks the user for permission first
+    }
+    /// asks the user for permission first
+    ///without this, the app picker will show but it will be empty / if the user doesn't permit
 
+    //MARK: - function to start focus timer
     func startFocusSession(duration: TimeInterval, petName: String, petImageName: String) {
         timerTask?.cancel()
         liveActivityObservationTask?.cancel()
@@ -142,8 +149,10 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         }
     }
 
+    //MARK: - to pause focus section
     /// lets the app itself pause the session (freezes the countdown and unblocks apps for the break) and mirrors that to the Live Activity
     func pauseFocusSession() {
+        
         guard isFocusSessionActive, !isSessionPaused else { return }
         timerTask?.cancel()
         timerTask = nil
@@ -189,6 +198,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         }
     }
 
+    //MARK: - to end focus section
     func endFocusSession() {
         let activityID = liveActivityController.currentActivity?.id
         timerTask?.cancel()
@@ -283,6 +293,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         clearSessionState(preserveToggle: true)
     }
 
+    //MARK: - for blocked apps
     func refreshShieldState() {
         syncShieldState()
     } /// just a helper to sync everything
@@ -317,11 +328,15 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         return parts.joined(separator: ", ") + " selected"
     } /// text summary of the blocked apps/categories
 
+    //MARK: - to call the remaining time
     var formattedRemainingTime: String {
         let totalSeconds = max(0, Int(remainingTime.rounded(.down)))
         let hours = totalSeconds / 3600
         let minutes = (totalSeconds % 3600) / 60
-
+        let minuteString = minutes < 10 ? "0\(minutes)" : "\(minutes)"
+        let seconds = totalSeconds % 60
+        let secondString = seconds < 10 ? "0\(seconds)" : "\(seconds)"
+        
         if hours > 0 {
             return "\(hours)h \(minutes)m"
         }
@@ -330,9 +345,12 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
             return "<1m"
         }
 
-        return "\(minutes)m"
+         return "\(minuteString):\(secondString)"
     }
+    
+    
 
+    //MARK: - START TIMER
     private func startTimerTask() {
         timerTask?.cancel()
         timerTask = Task { @MainActor [weak self] in
@@ -353,8 +371,10 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         }
     }
 
+    //MARK: - BLOCK APPS
     private func syncShieldState() {
         guard isFocusSessionActive, !isSessionPaused, isBlockingAppsEnabled, hasSelection else { /// checks everything from is session active, is not currently paused, is blocking apps enabled, and if there's nothing selected at all, if one of this is false then we don't block apps
+            ///
             store.clearAllSettings()
             return
         }
