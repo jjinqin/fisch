@@ -25,7 +25,7 @@ struct OnboardingView: View {
     /// content within the pages
     let pages: [OnboardingPage] = [
         .init(title: "Complete focus sessions with a timer...", subtitle: "... and optionally block distracting apps", image: "timer"),
-        .init(title: "Every completed sessions helps your companion...", subtitle: "... evolve into new forms", image: "evolution"),
+        .init(title: "Every completed session helps your companion...", subtitle: "... evolve into new forms", image: "evolution"),
         .init(title: "Collect pets in all forms...", subtitle: "... and see your collection grow!", image: "collection")
         ]
     
@@ -40,7 +40,9 @@ struct OnboardingView: View {
                     }
                 }
                 label: {
-                    Image(systemName: "chevron.backward")
+                    Image("back button")
+                        .resizable()
+                        .frame(width: 20, height: 20)
                 }
                 .tint(Color.black)
             }
@@ -73,13 +75,6 @@ struct OnboardingView: View {
                 .font(.custom("Pixelify Sans", size: 36))
                 .multilineTextAlignment(.center)
                 .padding()
-            
-//            Image(page.image)
-            ///keeps pixel art perfectly sharp at any size
-//                .interpolation(.none)
-//                .resizable()
-//                .scaledToFit()
-//                .frame(maxWidth: .infinity, maxHeight: .infinity)
            
             onboardingImage(for: page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -143,8 +138,9 @@ struct OnboardingView: View {
                 } label: {
                     Text("continue")
                         .font(.custom("Pixelify Sans", size: 25))
+                        .foregroundStyle(.white)
                         .fontWeight(.bold)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: 220)
                         .padding(.vertical, 14)
                 }
                 .buttonStyle(PixelButtonStyle())
@@ -155,8 +151,9 @@ struct OnboardingView: View {
                 } label: {
                     Text("get started")
                         .font(.custom("Pixelify Sans", size: 25))
+                        .foregroundStyle(.white)
                         .fontWeight(.bold)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: 220)
                         .padding(.vertical, 14)
                 }
                 .buttonStyle(PixelButtonStyle())
@@ -184,7 +181,15 @@ struct OnboardingView: View {
             
             bottomBar
         }
-        .background(Color.cream)
+        .background(
+            Image("onboarding bg")
+                .resizable()
+                .frame(maxWidth: 400, maxHeight: 620)
+//                .ignoresSafeArea(edges: .bottom)
+                .padding(.bottom, 80)
+            
+        )
+        .background(Color.honey)
         //there used to be fullscreencover here, we removed it cuz we're using a page now for petselection
     }
 }
