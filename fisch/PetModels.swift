@@ -5,9 +5,8 @@
 //  Created by William Silvano Angga on 09/07/26.
 //
 
-/// I haven't implemented this anywhere yet
-
 import Foundation
+import Combine
 
 enum PetSpecies: String, CaseIterable, Codable, Identifiable { /// this defines what type of pets there are
     /// the breakdown :
@@ -23,10 +22,10 @@ enum PetSpecies: String, CaseIterable, Codable, Identifiable { /// this defines 
 
     var displayName: String {
         switch self {
-        case .cat: return "meng"
-        case .dog: return "doug"
-        case .bird: return "chicky balls"
-        case .fish: return "fih"
+        case .cat: return "Cinnamon"
+        case .dog: return "Nugget"
+        case .bird: return "Marshmallow"
+        case .fish: return "Noodles"
         }
     } /// this is just the displayname for each pet, so PetSpecies.cat.displayName = "meng" -> in the code if we have let pet = PetSpecies.cat, we can just go Text(pet.displayName) and it'll show meng
 
@@ -42,6 +41,22 @@ enum PetSpecies: String, CaseIterable, Codable, Identifiable { /// this defines 
     func assetName(for stage: PetStage) -> String {
         stages[stage.rawValue - 1]
     } /// this is when we want to call the picture, for example if the stage right now is 1 then it calls the stages[1-1] -> stages[0] -> which would be cat1 --- in the code we'll just call pet.assetName
+
+    static func progressionOrder(startingWith starter: PetSpecies) -> [PetSpecies] {
+        if starter == .fish {
+            return [.fish, .cat, .dog, .bird]
+        }
+
+        let middleLine: [PetSpecies] = [.cat, .dog, .bird].filter { $0 != starter }
+        return [starter] + middleLine + [.fish]
+    }
+
+    static func fromAssetName(_ assetName: String?) -> PetSpecies? {
+        guard let assetName else { return nil }
+        return allCases.first { species in
+            species.stages.contains(assetName)
+        }
+    }
 }
 
 enum PetStage: Int, CaseIterable, Codable, Identifiable { /// defines the evolution of each pets
@@ -98,8 +113,28 @@ struct PetProgress: Identifiable, Codable, Equatable { /// this keeps the user's
         stage.xpRequiredToAdvance
     }
 
+    var xpProgressText: String {
+        guard let neededXP = xpNeededForCurrentUpgrade else {
+            return "max"
+        }
+
+        return "\(formatHours(xp)) / \(formatHours(neededXP))"
+    }
+
+    var progressToNextStage: Double {
+        guard let neededXP = xpNeededForCurrentUpgrade, neededXP > 0 else {
+            return 1
+        }
+
+        return min(1, xp / neededXP)
+    }
+
     var hasReachedFinalStage: Bool {
         stage == .stage3
+    }
+
+    var canUnlockNextSpecies: Bool {
+        hasReachedFinalStage
     }
     
     /// these variables above -> displayname, assetname, and xpneededforcurrentupgrade all takes data from the enum above which already calculates everything to make it simpler
@@ -117,6 +152,16 @@ struct PetProgress: Identifiable, Codable, Equatable { /// this keeps the user's
             stage = nextStage /// if there is then we set the stage -> nextStage hence evolving it TADAA
         }
     }
+
+    private func formatHours(_ seconds: TimeInterval) -> String {
+        let hours = seconds / 3600
+
+        if hours.rounded(.down) == hours {
+            return "\(Int(hours))h"
+        }
+
+        return String(format: "%.1fh", hours)
+    }
 }
 
 struct PetCatalog { /// helper to create the pets easily
@@ -129,3 +174,136 @@ struct PetCatalog { /// helper to create the pets easily
     } /// when the user chooses a pet we create the PetProgress for them using this function
 }
 
+@MainActor
+final class PetStore: ObservableObject {
+    @Published private(set) var pets: [PetProgress] {
+        didSet {
+            savePets()
+        }
+    }
+
+    private let petsKey = "petModels.pets"
+    private let starterSpeciesKey = "petModels.starterSpecies"
+    private var starterSpecies: PetSpecies = .bird
+
+    init() {
+        let defaults = UserDefaults.standard
+        starterSpecies = defaults.string(forKey: starterSpeciesKey)
+            .flatMap(PetSpecies.init(rawValue:))
+            ?? PetSpecies.fromAssetName(defaults.string(forKey: "selectedPet"))
+            ?? .bird
+
+        if let data = defaults.data(forKey: petsKey),
+           let savedPets = try? JSONDecoder().decode([PetProgress].self, from: data) {
+            pets = PetStore.normalizedPets(savedPets)
+        } else {
+            pets = PetCatalog.allPets
+
+            if let oldSelectedSpecies = PetSpecies.fromAssetName(defaults.string(forKey: "selectedPet")) {
+                selectStarter(oldSelectedSpecies)
+            }
+        }
+    }
+
+    var selectedPet: PetProgress {
+        pets.first(where: \.isSelected) ?? pet(for: .bird)
+    }
+
+    var selectedSpecies: PetSpecies {
+        selectedPet.species
+    }
+
+    var collectionOrder: [PetSpecies] {
+        PetSpecies.progressionOrder(startingWith: starterSpecies)
+    }
+
+    func pet(for species: PetSpecies) -> PetProgress {
+        pets.first { $0.species == species } ?? PetProgress(species: species)
+    }
+
+    func selectStarter(_ species: PetSpecies) {
+        starterSpecies = species
+        UserDefaults.standard.set(species.rawValue, forKey: starterSpeciesKey)
+
+        updatePet(species) { pet in
+            pet.isSelected = true
+            pet.isRevealed = true
+        }
+
+        setSelectedSpecies(species)
+    }
+
+    func selectPet(_ species: PetSpecies) {
+        guard pet(for: species).isRevealed else { return }
+        setSelectedSpecies(species)
+    }
+
+    func unlockNextSpeciesIfNeeded(from species: PetSpecies) {
+        guard let nextSpecies = nextSpecies(after: species) else { return }
+        updatePet(nextSpecies) { pet in
+            pet.isRevealed = true
+        }
+    }
+
+    func awardFocusXPToSelectedPet(_ xp: TimeInterval) {
+        awardFocusXP(xp, to: selectedSpecies)
+    }
+
+    func awardFocusXP(_ xp: TimeInterval, to species: PetSpecies) {
+        guard xp > 0 else { return }
+
+        var didReachFinalStage = false
+
+        updatePet(species) { pet in
+            pet.isRevealed = true
+            pet.addXP(xp)
+            didReachFinalStage = pet.hasReachedFinalStage
+        }
+
+        if didReachFinalStage {
+            unlockNextSpeciesIfNeeded(from: species)
+        }
+    }
+
+    private func setSelectedSpecies(_ species: PetSpecies) {
+        for index in pets.indices {
+            pets[index].isSelected = pets[index].species == species
+        }
+
+        UserDefaults.standard.set(pet(for: species).assetName, forKey: "selectedPet")
+    }
+
+    private func updatePet(_ species: PetSpecies, _ update: (inout PetProgress) -> Void) {
+        guard let index = pets.firstIndex(where: { $0.species == species }) else { return }
+        update(&pets[index])
+    }
+
+    private func nextSpecies(after species: PetSpecies) -> PetSpecies? {
+        let order = collectionOrder
+        guard let index = order.firstIndex(of: species), index < order.count - 1 else { return nil }
+        return order[index + 1]
+    }
+
+    private func savePets() {
+        guard let data = try? JSONEncoder().encode(pets) else { return }
+        UserDefaults.standard.set(data, forKey: petsKey)
+    }
+
+    private static func normalizedPets(_ savedPets: [PetProgress]) -> [PetProgress] {
+        var normalized = PetCatalog.allPets
+
+        for savedPet in savedPets {
+            guard let index = normalized.firstIndex(where: { $0.species == savedPet.species }) else { continue }
+            normalized[index] = savedPet
+        }
+
+        if !normalized.contains(where: \.isSelected) {
+            if let birdIndex = normalized.firstIndex(where: { $0.species == .bird }) {
+                normalized[birdIndex].isSelected = true
+                normalized[birdIndex].isRevealed = true
+            }
+        }
+
+        return normalized
+    }
+}

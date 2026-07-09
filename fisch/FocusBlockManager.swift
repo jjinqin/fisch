@@ -22,12 +22,18 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
     @Published var isSessionPaused: Bool = false /// tracks whether the session is currently paused -- can be set either from an in-app pause or from the Pause button on the Live Activity/Dynamic Island
     @Published var remainingTime: TimeInterval = 0
     @Published var authorizationStatus: AuthorizationStatus = AuthorizationCenter.shared.authorizationStatus /// tracks whether the user has granted Screen Time access -- without this being .approved the picker shows categories with no apps inside
+    var onFocusCompleted: ((TimeInterval, String) -> Void)?
 
     private let store = ManagedSettingsStore() ///this is gonna be used later to block the apps using store.shield.applications = sumnsumnsumn
     private let selectionKey = "familyControls.blockedAppsSelection"
     private let toggleKey = "familyControls.blockAppsEnabled"
     private let sessionEndDateKey = "familyControls.focusSessionEndDate"
+    private let sessionDurationKey = "familyControls.focusSessionDuration"
+    private let sessionPetImageNameKey = "familyControls.focusSessionPetImageName"
     private var sessionEndDate: Date? ///used for the timer so instead thinking ends in 2 hours, it thinks of it this way -> ends at 1:15 PM
+    private var currentSessionDuration: TimeInterval = 0
+    private var currentSessionPetImageName: String = "bird1"
+    private var pendingCompletedFocus: (duration: TimeInterval, petImageName: String)?
     private var pausedRemainingSeconds: TimeInterval? /// how much time was left the moment the session got paused
     private var timerTask: Task<Void, Never>? ///this is the countdown timer
 
@@ -39,6 +45,8 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         isBlockingAppsEnabled = defaults.bool(forKey: toggleKey) ///keeps the data from previous session -> if before the toggle was on it stays on today when you open the app
         selection = FocusBlockManager.loadSelection(from: defaults, key: selectionKey) ///same like above but it keeps the selected apps
         let storedEndDate = defaults.object(forKey: sessionEndDateKey) as? Date /// keeps when the timer should end
+        currentSessionDuration = defaults.double(forKey: sessionDurationKey)
+        currentSessionPetImageName = defaults.string(forKey: sessionPetImageNameKey) ?? "bird1"
 
         if let endDate = storedEndDate, endDate > Date() { ///this function checks if enddate is over the currentdate if its still active then we continue timer and block apps, otherwise remove the session
             sessionEndDate = endDate
@@ -47,11 +55,17 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
             
             /// the first part here is for if the timer is still running and hasn't finished
         } else {
+            if storedEndDate != nil, currentSessionDuration > 0 {
+                pendingCompletedFocus = (currentSessionDuration, currentSessionPetImageName)
+            }
+
             sessionEndDate = nil
             isFocusSessionActive = false
             remainingTime = 0
             if storedEndDate != nil {
                 defaults.removeObject(forKey: sessionEndDateKey)
+                defaults.removeObject(forKey: sessionDurationKey)
+                defaults.removeObject(forKey: sessionPetImageNameKey)
             }
             
             /// the second one here is if there is no timer or the timer has passed
@@ -125,15 +139,20 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
 
     //MARK: - function to start focus timer
     func startFocusSession(duration: TimeInterval, petName: String, petImageName: String) {
+        pendingCompletedFocus = nil
         timerTask?.cancel()
         liveActivityObservationTask?.cancel()
         liveActivityObservationTask = nil
         isFocusSessionActive = true
         isSessionPaused = false
         pausedRemainingSeconds = nil
+        currentSessionDuration = duration
+        currentSessionPetImageName = petImageName
         remainingTime = duration
         sessionEndDate = Date().addingTimeInterval(duration)
         UserDefaults.standard.set(sessionEndDate, forKey: sessionEndDateKey)
+        UserDefaults.standard.set(duration, forKey: sessionDurationKey)
+        UserDefaults.standard.set(petImageName, forKey: sessionPetImageNameKey)
         syncShieldState()
         startTimerTask()
         
@@ -213,6 +232,41 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         Task { [weak self] in
             await self?.liveActivityController.stop(activityID: activityID)
         }
+    }
+
+    private func completeFocusSession() {
+        let completedDuration = currentSessionDuration
+        let completedPetImageName = currentSessionPetImageName
+        let activityID = liveActivityController.currentActivity?.id
+
+        timerTask?.cancel()
+        timerTask = nil
+
+        liveActivityObservationTask?.cancel()
+        liveActivityObservationTask = nil
+
+        if completedDuration > 0 {
+            onFocusCompleted?(completedDuration, completedPetImageName)
+        }
+
+        Task { [weak self] in
+            guard let self else { return }
+
+            await self.liveActivityController.complete()
+            
+            self.clearSessionState(preserveToggle: true)
+
+            try? await Task.sleep(for: .seconds(5))
+
+            await self.liveActivityController.stop(activityID: activityID)
+
+        }
+    }
+
+    func deliverPendingCompletionIfNeeded() {
+        guard let pendingCompletedFocus else { return }
+        self.pendingCompletedFocus = nil
+        onFocusCompleted?(pendingCompletedFocus.duration, pendingCompletedFocus.petImageName)
     }
 
     /// starts listening for changes made directly inside the Live Activity / Dynamic Island (Pause, Resume, Stop) --
@@ -364,7 +418,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
                 remainingTime = remaining
 
                 if remaining <= 0 {
-                    endFocusSession()
+                    completeFocusSession()
                     return
                 }
             }
@@ -391,7 +445,11 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         pausedRemainingSeconds = nil
         remainingTime = 0
         sessionEndDate = nil
+        currentSessionDuration = 0
+        currentSessionPetImageName = "bird1"
         UserDefaults.standard.removeObject(forKey: sessionEndDateKey)
+        UserDefaults.standard.removeObject(forKey: sessionDurationKey)
+        UserDefaults.standard.removeObject(forKey: sessionPetImageNameKey)
         store.clearAllSettings()
 
         if !preserveToggle {
