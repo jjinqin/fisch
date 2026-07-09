@@ -15,32 +15,35 @@ struct SplashScreenView: View {
     //MARK: - logo
     private var logoView: some View {
         VStack {
-            Text("Fisch")
+            Text("FISCH")
                 .font(.custom("Pixelify Sans", size: 55))
-                .foregroundStyle(Color.black)
+                .foregroundStyle(Color.white)
+                .padding(.bottom, -40)
+                .padding(.top, 85)
+            
+            Text("FOKUH")
+                .font(.custom("Pixelify Sans", size: 55))
+                .foregroundStyle(Color.white)
+//                .fontWeight(.bold)
+            
+            Text("by MFs")
+                .font(.custom("Pixelify Sans", size: 16))
+                .foregroundStyle(Color.white)
+            
             
             Image("fisch")
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 100)
-                .padding(-20)
-                .padding(.top, -20)
-            
-            Text("Fokuh")
-                .font(.custom("Pixelify Sans", size: 55))
-                .foregroundStyle(Color.teal)
-                .fontWeight(.bold)
-            
-            Text("by flailures")
-                .font(.custom("Pixelify Sans", size: 16))
-                .foregroundStyle(Color.black)
+                .frame(width: 400)
+                .padding()
+                .offset(y: 110)
         }
     }
     
     var body: some View {
         ZStack {
-            Color.cream
+            Color.sky
                 .ignoresSafeArea()
             
             logoView
