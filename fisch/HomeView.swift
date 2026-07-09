@@ -6,13 +6,17 @@
 //
 import SwiftUI
 import FamilyControls
+import ManagedSettings /// needed for ApplicationToken / ActivityCategoryToken -- FamilyControls uses these types but doesn't re-export them, so referencing them directly here requires this import too
+
+/// defining the screens for the tabview
 
 struct HomeView: View {
-    @StateObject private var focusBlockManager = FocusBlockManager() // this calls the focusblockmanager from the focusblockmanager code so it's callable here
-    @State private var isAppPickerPresented = false // used to open apppicker
-    @State private var pickerSelection = FamilyActivitySelection() // the picker's own local copy -> purely used to show the picked app in the ui
+    @StateObject private var focusBlockManager = FocusBlockManager() /// this calls the focusblockmanager from the focusblockmanager code so it's callable here
+    @State private var isAppPickerPresented = false /// used to open apppicker
+    @State private var pickerSelection = FamilyActivitySelection() /// the picker's own local copy -> purely used to show the picked app in the ui
     
-    @Binding var selectedPet: String? //in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
+    @Binding var selectedPet: String? ///in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
+    @Binding var appState: AppState ///this was passed on from rootview so we can change the appstate
     
     private var petDisplayName: String {
         switch selectedPet {
@@ -23,106 +27,137 @@ struct HomeView: View {
     }
     
     var body: some View {
-        ScrollView {
-            ZStack (alignment: .center){
-                PixelShape()
-                    .fill(Color.honey.opacity(0.4))
-                    .frame(width: 300, height: 240)
-                    .offset(x: 0, y: -160)
+        ZStack {
+            Image("main bg")
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                Text(petDisplayName) ///changed this to get the petdisplayname cuz it already matches and changes according to the petselection
+                    .foregroundStyle(Color.ink)
+                    .font(.custom("Pixelify Sans", size: 36))
+                    .padding()
                 
-                VStack(spacing: 0) {
-                    Text(petDisplayName) //changed this to get the petdisplayname cuz it already matches and changes according to the petselection
-                        .foregroundStyle(Color.ink)
-                        .font(.custom("Pixelify Sans", size: 36))
-                        .padding()
-                    
-                    Image(selectedPet ?? "bird1") //selectedPet here gets the binding we got from rootview to call the image
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 150, height: 150)
-                        .padding(.bottom, 52)
-                    
-                    progressSection
-                        .padding(.bottom, 20)
-                    
-                    //MARK: - Button
-                    
-                    Button {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                            if focusBlockManager.isFocusSessionActive {
-                                focusBlockManager.endFocusSession() // stops the timer and immediately clears the shield, unblocking apps
-                            } else {
-                                focusBlockManager.startFocusSession(duration: 2 * 60 * 60) //-> this is where the focustimer duration goes in later
+                Image(selectedPet ?? "bird1") ///selectedPet here gets the binding we got from rootview to call the image
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 150, height: 150)
+                    .padding(.bottom, 52)
+                
+                progressSection
+                    .padding(.bottom, 20)
+                
+                //MARK: - Button
+                
+                Button {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                        if focusBlockManager.isFocusSessionActive {
+                            focusBlockManager.endFocusSession() /// stops the timer and immediately clears the shield, unblocking apps
+                        } else {
+                            focusBlockManager.startFocusSession(duration: 2 * 60 * 60) ///-> this is where the focustimer duration goes in later
+                        }
+                    }
+                } label: {
+                    Text(focusBlockManager.isFocusSessionActive ? "Stop" : "Start focus")
+                        .font(.custom("Pixelify Sans", size: 20))
+                        .foregroundStyle(.white)
+                        .fontWeight(.bold)
+                        .frame(maxWidth: 200)
+                        .padding(.vertical, 15)
+                }
+                .background(focusBlockManager.isFocusSessionActive ? Color.coral : Color.sage)
+                .clipShape(PixelShape())
+                .buttonBorderShape(.automatic)
+                .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
+                .padding(.bottom, 20)
+                
+                blockAppsSection
+                    .padding(.bottom, 30)
+                
+            }
+            .padding(.horizontal, 44)
+            .sheet(isPresented: $isAppPickerPresented, onDismiss: {
+                focusBlockManager.updateSelection(pickerSelection) /// sync the apps picked back into the view when the sheet closes
+            }) {
+                NavigationStack {
+                    FamilyActivityPicker(selection: $pickerSelection)
+                        .navigationTitle("Choose Apps")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") {
+                                    isAppPickerPresented = false /// this is the only way to close the picker since FamilyActivityPicker has no built-in dismiss chrome on its own
+                                }
+                                .font(.custom("Pixelify Sans", size: 16))
+                                .foregroundStyle(Color.leaf)
                             }
                         }
-                    } label: {
-                        Text(focusBlockManager.isFocusSessionActive ? "Stop" : "Start focus")
-                            .font(.custom("Pixelify Sans", size: 20))
-                            .foregroundStyle(.white)
-                            .fontWeight(.bold)
-                            .frame(maxWidth: 200)
-                            .padding(.vertical, 15)
-                    }
-                    .background(focusBlockManager.isFocusSessionActive ? Color.coral : Color.sage)
-                    .clipShape(PixelShape())
-                    .buttonBorderShape(.automatic)
-                    .shadow(color: Color.primary.opacity(0.25), radius: 18, x:0, y:4)
-                    .padding(.bottom, 20)
-                    
-                    blockAppsSection
-                        .padding(.bottom, 30)
                 }
-                .padding(.horizontal, 44)
-                .padding(.top, 20)
+            } /// This pulls up the sheet of apps that can be blocked when the user presses on Choose App
+            VStack {
+                Spacer()
+                tabBarButtons
+                    .padding(.bottom, 40)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color.cream)
-        .scrollBounceBehavior(.basedOnSize)
-        .sheet(isPresented: $isAppPickerPresented, onDismiss: {
-            focusBlockManager.updateSelection(pickerSelection) // sync the apps picked back into the view when the sheet closes
-        }) {
-            NavigationStack {
-                FamilyActivityPicker(selection: $pickerSelection)
-                .navigationTitle("Choose Apps")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") {
-                            isAppPickerPresented = false // this is the only way to close the picker since FamilyActivityPicker has no built-in dismiss chrome on its own
-                        }
-                        .font(.custom("Pixelify Sans", size: 16))
-                        .foregroundStyle(Color.leaf)
-                    }
-                }
-            }
-        } //This pulls up the sheet of apps that can be blocked when the user presses on Choose App
     }
     
+    //MARK: - tabBarButton
     
+    private var tabBarButtons: some View {
+        HStack(spacing: 10) {
+            
+            Button {
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    appState = .home /// now we just change the appstate here, you're logic was correct jody HOORAYYY
+                }
+            } label: {
+                Image("home-active")
+                    .padding(5)
+            }
+            .buttonStyle(.borderedProminent)
+            .clipShape(.circle)
+            .tint(.sky)
+            
+            Button {
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    appState = .petCollection /// same here correct again, GO JODYYY ----- quick note : if ur wondering why the buttons dw, cuz ur its not u, u just need to try it from rootview
+                }
+            } label: {
+                Image("paw-inactive")
+                    .padding(10)
+            }
+            .buttonStyle(.borderedProminent)
+            .clipShape(.circle)
+            .tint(.white)
+            
+        }
+    }
+
     //MARK: - progress Section
     private var progressSection: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 5) {
+            
             HStack {
                 Text("First Form")
                 Spacer()
                 Text("Next Form")
             }
-            .font(.custom("Pixelify Sans", size: 12))
+            .font(.custom("Pixelify Sans", size: 18))
+            .foregroundStyle(.white)
             
             ZStack {
                 Rectangle()
-                    .foregroundStyle(Color.honey.opacity(0.35))
+                    .foregroundStyle(Color.honey)
                     .frame(height:32)
                     .clipShape(PixelShape())
                 
                 Text(focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime) left" : "0 / 2 Hours")
                     .font(.custom("Pixelify Sans", size: 16))
-                
-                
             }
-            
         }
     }
     
@@ -140,10 +175,10 @@ struct HomeView: View {
                 Spacer()
                 
                 Toggle("", isOn: Binding(
-                    get: { focusBlockManager.isBlockingAppsEnabled }, // the data that is being read here is isblockingappsenabled
+                    get: { focusBlockManager.isBlockingAppsEnabled }, /// the data that is being read here is isblockingappsenabled
                     set: { newValue in
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { //this is the animation of the toggle
-                            focusBlockManager.setBlockingAppsEnabled(newValue) // when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { ///this is the animation of the toggle
+                            focusBlockManager.setBlockingAppsEnabled(newValue) /// when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
                         }
                     }
                 ))
@@ -154,21 +189,21 @@ struct HomeView: View {
             if focusBlockManager.isBlockingAppsEnabled {
                 VStack(spacing: 14) {
                     
-                    if focusBlockManager.selectedAppCount > 0 {
+                    if focusBlockManager.hasSelection {
                         selectedAppsPreview
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                    } // this makes it so that the app icon is only being shown when the user has selected apps
+                    } /// this makes it so that the app icon is only being shown when the user has selected apps or categories
                     
                     Button {
                         Task {
-                            await focusBlockManager.requestAuthorization() // must ask for Screen Time permission first, otherwise the picker opens but every category shows empty
-                            pickerSelection = focusBlockManager.selection // saves the previous packed things
-                            isAppPickerPresented = true // if this is true it shows the app picker sheet
+                            await focusBlockManager.requestAuthorization() /// must ask for Screen Time permission first, otherwise the picker opens but every category shows empty
+                            pickerSelection = focusBlockManager.selection /// saves the previous packed things
+                            isAppPickerPresented = true /// if this is true it shows the app picker sheet
                         }
                     } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: focusBlockManager.selectedAppCount > 0 ? "pencil" : "plus.square.fill")
-                            Text(focusBlockManager.selectedAppCount > 0 ? "Edit Apps" : "Choose Apps to Block")
+                            Image(systemName: focusBlockManager.hasSelection ? "pencil" : "plus.square.fill")
+                            Text(focusBlockManager.hasSelection ? "Edit Apps" : "Choose Apps to Block")
                         }
                         .font(.custom("Pixelify Sans", size: 17))
                         .foregroundStyle(.white)
@@ -180,7 +215,7 @@ struct HomeView: View {
                     .clipShape(PixelShape())
                     .buttonStyle(RowPressStyle())
                     
-                    if focusBlockManager.selectedAppCount > 0 { // this if makes it so the clear only show when the user have selected apps
+                    if focusBlockManager.hasSelection { /// this if makes it so the clear only show when the user have selected apps or categories
                         Button(role: .destructive) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                                 focusBlockManager.clearSelection() //calls the clearselection function in focusblockmanager to clear all selected
@@ -198,39 +233,60 @@ struct HomeView: View {
                     insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.96, anchor: .top)),
                     removal: .opacity.combined(with: .move(edge: .top))
                 ))
-            } // this code stack just shows the blocking app options when blockingappsenabled == true
+            } /// this code stack just shows the blocking app options when blockingappsenabled == true
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 22)
-        .background(Color.honey.opacity(0.35))
+        .background(Color.honey)
         .clipShape(PixelShape())
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.isBlockingAppsEnabled)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.selectedAppCount)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: focusBlockManager.selectedCategoryCount)
     }
     
-    //MARK: - row of chosen app icons, only shown once something's picked
+    //MARK: - a picked item is either an individual app or a whole category (from tapping "select all" inside one)
+    private enum SelectionItem: Hashable {
+        case app(ApplicationToken)
+        case category(ActivityCategoryToken)
+    }
+    
+    private var previewItems: [SelectionItem] {
+        let apps = focusBlockManager.selection.applicationTokens.map { SelectionItem.app($0) }
+        let categories = focusBlockManager.selection.categoryTokens.map { SelectionItem.category($0) }
+        return apps + categories
+    } /// shows it as apps and categories so not just apps if all apps in the category is selected
+    
+    //MARK: - row of chosen app/category icons, only shown once something's picked
     private var selectedAppsPreview: some View {
         HStack(spacing: 12) {
             HStack(spacing: -10) {
-                ForEach(Array(focusBlockManager.selection.applicationTokens.prefix(5)), id: \.self) { token in
-                    Label(token)
-                        .labelStyle(.iconOnly)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white, in: Circle())
-                        .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
-                } // this shows the apps -> prefix(5) means you only show the first 5 apps in the list
+                ForEach(Array(previewItems.prefix(5)), id: \.self) { item in
+                    Group {
+                        switch item {
+                        case .app(let token):
+                            Label(token)
+                                .labelStyle(.iconOnly)
+                        case .category(let token):
+                            Label(token)
+                                .labelStyle(.iconOnly) /// added a new case for category
+                        }
+                    }
+                    .frame(width: 36, height: 36)
+                    .background(Color.white, in: Circle())
+                    .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
+                } /// this shows the apps and categories -> prefix(5) means you only show the first 5 items in the combined list
                 
-                if focusBlockManager.selectedAppCount > 5 {
-                    Text("+\(focusBlockManager.selectedAppCount - 5)")
+                if previewItems.count > 5 {
+                    Text("+\(previewItems.count - 5)")
                         .font(.custom("Pixelify Sans", size: 13))
                         .foregroundStyle(Color.ink)
                         .frame(width: 36, height: 36)
                         .background(Color.white, in: Circle())
                         .overlay(Circle().stroke(Color.honey.opacity(0.5), lineWidth: 2))
-                } // if apps is above 5 it shows +N -> +N means how many more, example : if user selected 10 apps it'll show the 5 apps icon and a text of "+5" at the end cuz there's 5 more apps
+                } /// if apps is above 5 it shows +N -> +N means how many more, example : if user selected 10 apps it'll show the 5 apps icon and a text of "+5" at the end cuz there's 5 more apps
             }
             
-            Text(focusBlockManager.selectionSummaryText) // this is just something like how many apps is selected, it's from a function in the focusblockmanager
+            Text(focusBlockManager.selectionSummaryText) /// this is just something like how many apps/categories is selected, it's from a function in the focusblockmanager
                 .font(.custom("Pixelify Sans", size: 14))
                 .foregroundStyle(Color.ink.opacity(0.7))
             
@@ -252,6 +308,8 @@ private struct RowPressStyle: ButtonStyle {
     }
 }
 
+
+
 #Preview {
-    HomeView(selectedPet: .constant("bird1")) //this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
+    HomeView(selectedPet: .constant("bird1"), appState: .constant(.home)) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
 }
