@@ -11,52 +11,70 @@ import Combine
 import FamilyControls
 import ManagedSettings
 
-// in short what this class does -> handle all the blocked apps and also the timer logic if the timer is running/finished/etc
+/// in short what this class does -> handle all the blocked apps and also the timer logic if the timer is running/finished/etc
 
-@MainActor //everything on this class runs on the main thread cuz it updates UI state
-final class FocusBlockManager: ObservableObject { //final means nothing can inherit from this class
+@MainActor ///everything on this class runs on the main thread cuz it updates UI state
+final class FocusBlockManager: ObservableObject { ///final means nothing can inherit from this class
     @Published var isBlockingAppsEnabled: Bool
-    @Published var selection: FamilyActivitySelection //this stores the app the user selected
+    @Published var selection: FamilyActivitySelection ///this stores the app the user selected
     @Published var isFocusSessionActive: Bool = false
     @Published var remainingTime: TimeInterval = 0
-    @Published var authorizationStatus: AuthorizationStatus = AuthorizationCenter.shared.authorizationStatus // tracks whether the user has granted Screen Time access -- without this being .approved the picker shows categories with no apps inside
+    @Published var authorizationStatus: AuthorizationStatus = AuthorizationCenter.shared.authorizationStatus /// tracks whether the user has granted Screen Time access -- without this being .approved the picker shows categories with no apps inside
 
-    private let store = ManagedSettingsStore() //this is gonna be used later to block the apps using store.shield.applications = sumnsumnsumn
+    private let store = ManagedSettingsStore() ///this is gonna be used later to block the apps using store.shield.applications = sumnsumnsumn
     private let selectionKey = "familyControls.blockedAppsSelection"
     private let toggleKey = "familyControls.blockAppsEnabled"
     private let sessionEndDateKey = "familyControls.focusSessionEndDate"
-    private var sessionEndDate: Date? //used for the timer so instead thinking ends in 2 hours, it thinks of it this way -> ends at 1:15 PM
-    private var timerTask: Task<Void, Never>? //this is the countdown timer
+    private var sessionEndDate: Date? ///used for the timer so instead thinking ends in 2 hours, it thinks of it this way -> ends at 1:15 PM
+    private var timerTask: Task<Void, Never>? ///this is the countdown timer
 
-    init() { //init runs when you create FocusBlockManager() -> hence the name init short for initialize
-        let defaults = UserDefaults.standard //just a shortcut
-        isBlockingAppsEnabled = defaults.bool(forKey: toggleKey) //keeps the data from previous session -> if before the toggle was on it stays on today when you open the app
-        selection = FocusBlockManager.loadSelection(from: defaults, key: selectionKey) //same like above but it keeps the selected apps
-        sessionEndDate = defaults.object(forKey: sessionEndDateKey) as? Date //same too but it keeps your end time
+    init() { ///init runs when you create FocusBlockManager() -> hence the name init short for initialize
+        let defaults = UserDefaults.standard ///just a shortcut --> also userDefaults is a permanent storage for small pieces of data
+        isBlockingAppsEnabled = defaults.bool(forKey: toggleKey) ///keeps the data from previous session -> if before the toggle was on it stays on today when you open the app
+        selection = FocusBlockManager.loadSelection(from: defaults, key: selectionKey) ///same like above but it keeps the selected apps
+        let storedEndDate = defaults.object(forKey: sessionEndDateKey) as? Date /// keeps when the timer should end
 
-        if let endDate = sessionEndDate, endDate > Date() { //this function checks if enddate is over the currentdate if its still active then we continue timer and block apps, otherwise remove the session
+        if let endDate = storedEndDate, endDate > Date() { ///this function checks if enddate is over the currentdate if its still active then we continue timer and block apps, otherwise remove the session
+            sessionEndDate = endDate
             isFocusSessionActive = true
             remainingTime = max(0, endDate.timeIntervalSinceNow)
-            syncShieldState()
-            startTimerTask()
+            
+            /// the first part here is for if the timer is still running and hasn't finished
         } else {
-            clearSessionState(preserveToggle: true)
+            sessionEndDate = nil
+            isFocusSessionActive = false
+            remainingTime = 0
+            if storedEndDate != nil {
+                defaults.removeObject(forKey: sessionEndDateKey)
+            }
+            
+            /// the second one here is if there is no timer or the timer has passed
         }
+
+        Task { [weak self] in /// this goes after init
+            guard let self else { return }
+            if self.isFocusSessionActive {
+                self.startTimerTask()
+            }
+            self.syncShieldState()
+        } /// think of this as a final check, after initializing everything if it's needed we start the timer again and block apps
+        
+        /// all together this init makes it look like the user never closes the app when they reopen it
     }
 
     deinit {
         timerTask?.cancel()
-    } // if this disappear we stop timer otherwise keep it running
+    } /// if this disappear we stop timer otherwise keep it running
 
     func setBlockingAppsEnabled(_ enabled: Bool) {
-        isBlockingAppsEnabled = enabled // this is used for the UI to show the picker
-        UserDefaults.standard.set(enabled, forKey: toggleKey) // and this saves it -> the one before where we want to keep it over the session
+        isBlockingAppsEnabled = enabled /// this is used for the UI to show the picker
+        UserDefaults.standard.set(enabled, forKey: toggleKey) /// and this saves it -> the one before where we want to keep it over the session
 
         if isFocusSessionActive {
             syncShieldState()
         } else if !enabled {
             store.clearAllSettings()
-        } // only block apps if focussession is active else clear remove shield
+        } /// only block apps if focussession is active else clear remove shield
     }
 
     func updateSelection(_ newSelection: FamilyActivitySelection) {
@@ -64,13 +82,13 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
         FocusBlockManager.saveSelection(newSelection, defaults: .standard, key: selectionKey)
 
         if isFocusSessionActive {
-            syncShieldState() // this is used when the user focus timer is on and user updates the selection it blocks the new apps immediately
+            syncShieldState() /// this is used when the user focus timer is on and user updates the selection it blocks the new apps immediately
         }
-    } // this function runs after the picker closes -> after the picker closes it keeps all the apps the user selected and put it into selections putting it into userdefaults
+    } /// this function runs after the picker closes -> after the picker closes it keeps all the apps the user selected and put it into selections putting it into userdefaults
 
     func clearSelection() {
         updateSelection(FamilyActivitySelection())
-    } //update the selection to empty
+    } ///update the selection to empty
 
     func requestAuthorization() async {
         do {
@@ -79,7 +97,7 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
             print("Screen Time authorization failed: \(error)")
         }
         authorizationStatus = AuthorizationCenter.shared.authorizationStatus
-    } // asks the user for permission first
+    } /// asks the user for permission first
 
     func startFocusSession(duration: TimeInterval) {
         timerTask?.cancel()
@@ -99,7 +117,7 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
 
     func refreshShieldState() {
         syncShieldState()
-    } // just a helper to sync everything
+    } /// just a helper to sync everything
 
     var selectedAppCount: Int {
         selection.applicationTokens.count
@@ -190,7 +208,7 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
             isBlockingAppsEnabled = false
             UserDefaults.standard.set(false, forKey: toggleKey)
         }
-    } // resets everything in the focus session, stops timer, set session to inactive, clear blocked apps
+    } /// resets everything in the focus session, stops timer, set session to inactive, clear blocked apps
 
     private static func loadSelection(from defaults: UserDefaults, key: String) -> FamilyActivitySelection {
         guard let data = defaults.data(forKey: key) else {
@@ -198,10 +216,10 @@ final class FocusBlockManager: ObservableObject { //final means nothing can inhe
         }
 
         return (try? JSONDecoder().decode(FamilyActivitySelection.self, from: data)) ?? FamilyActivitySelection()
-    } // reads the saved data from before such as toggle on, blocked apps ,etc
+    } /// reads the saved data from before such as toggle on, blocked apps ,etc
 
     private static func saveSelection(_ selection: FamilyActivitySelection, defaults: UserDefaults, key: String) {
         guard let data = try? JSONEncoder().encode(selection) else { return }
         defaults.set(data, forKey: key)
-    } // what is used to save the data to to turn selection into data using JSONEncoder
+    } /// what is used to save the data to to turn selection into data using JSONEncoder
 }

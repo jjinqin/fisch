@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var pickerSelection = FamilyActivitySelection() /// the picker's own local copy -> purely used to show the picked app in the ui
     
     @Binding var selectedPet: String? ///in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
+    @Binding var appState: AppState ///this was passed on from rootview so we can change the appstate
     
     private var petDisplayName: String {
         switch selectedPet {
@@ -29,6 +30,8 @@ struct HomeView: View {
         ZStack {
             Image("main bg")
                 .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
             
             VStack(spacing: 0) {
@@ -97,6 +100,7 @@ struct HomeView: View {
             VStack {
                 Spacer()
                 tabBarButtons
+                    .padding(.bottom, 40)
             }
         }
     }
@@ -107,7 +111,9 @@ struct HomeView: View {
         HStack(spacing: 10) {
             
             Button {
-//                appState = .home
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    appState = .home /// now we just change the appstate here, you're logic was correct jody HOORAYYY
+                }
             } label: {
                 Image("home-active")
                     .padding(5)
@@ -117,7 +123,9 @@ struct HomeView: View {
             .tint(.sky)
             
             Button {
-//                appState = .petCollection
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    appState = .petCollection /// same here correct again, GO JODYYY ----- quick note : if ur wondering why the buttons dw, cuz ur its not u, u just need to try it from rootview
+                }
             } label: {
                 Image("paw-inactive")
                     .padding(10)
@@ -303,5 +311,5 @@ private struct RowPressStyle: ButtonStyle {
 
 
 #Preview {
-    HomeView(selectedPet: .constant("bird1")) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
+    HomeView(selectedPet: .constant("bird1"), appState: .constant(.home)) ///this is just a preview, you can try out the different pets here, try changing cat1 to dog1 or to bird1
 }
