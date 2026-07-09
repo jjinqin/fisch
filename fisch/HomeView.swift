@@ -56,8 +56,6 @@ struct HomeView: View {
                     .padding(.top, -20)
                     .padding(.bottom, 70)
                 
-//                TimePicker()
-//                    .padding(.bottom, 20)
                 progressSection
                     .padding(.bottom, 20)
                 
@@ -82,8 +80,6 @@ struct HomeView: View {
                 
                 
                 //MARK: - Button
-                
-
                 if focusBlockManager.isFocusSessionActive {
                     HStack(spacing: 12) {
                         Button {

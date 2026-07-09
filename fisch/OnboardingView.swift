@@ -24,9 +24,9 @@ struct OnboardingView: View {
     
     /// content within the pages
     let pages: [OnboardingPage] = [
-        .init(title: "focus more ...", subtitle: "with a timer or block your apps", image: "timer"),
-        .init(title: "your pet evolves", subtitle: "but some take longer than others!", image: "evolution"),
-        .init(title: "collect them now!", subtitle: "", image: "petdex")
+        .init(title: "Complete focus sessions with a timer...", subtitle: "... and optionally block distracting apps", image: "timer"),
+        .init(title: "Every completed sessions helps your companion...", subtitle: "... evolve into new forms", image: "evolution"),
+        .init(title: "Collect pets in all forms...", subtitle: "... and see your collection grow!", image: "collection")
         ]
     
     //MARK: - how the topbar will look like
@@ -70,22 +70,47 @@ struct OnboardingView: View {
             Spacer()
             
             Text(page.title)
-                .font(.custom("Pixelify Sans", size: 40))
+                .font(.custom("Pixelify Sans", size: 36))
+                .multilineTextAlignment(.center)
+                .padding()
             
-            Image(page.image)
+//            Image(page.image)
             ///keeps pixel art perfectly sharp at any size
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
+//                .interpolation(.none)
+//                .resizable()
+//                .scaledToFit()
+//                .frame(maxWidth: .infinity, maxHeight: .infinity)
+           
+            onboardingImage(for: page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
             Text(page.subtitle)
-                .font(.custom("Pixelify Sans", size: 20))
+                .font(.custom("Pixelify Sans", size: 28))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
             
             Spacer()
+        }
+    }
+    
+    @ViewBuilder
+    private func onboardingImage(for page: OnboardingPage) -> some View {
+        switch page.image {
+        case "timer":
+            SpriteAnimation(frames: ["timer1", "timer2"])
+
+        case "evolution":
+            SpriteAnimation(frames: ["bird1", "bird2", "bird3"])
+
+        case "collection":
+            SpriteAnimation(frames: ["collection1", "collection2", "collection3", "collection4", "collection5", "collection6", "collection7", "collection8", "collection9"])
+
+        default:
+            Image(page.image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
         }
     }
     

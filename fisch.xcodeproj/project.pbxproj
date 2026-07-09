@@ -392,12 +392,13 @@
 		C8B2755E2FED2B4500569D95 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = fischIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = fisch/fisch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = ZWSNU6APYJ;
+				DEVELOPMENT_TEAM = 73ZR8CR7AG;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = fisch/Info.plist;
@@ -412,8 +413,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jody.fisch;
+				PRODUCT_BUNDLE_IDENTIFIER = jana.fisch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -427,12 +429,13 @@
 		C8B2755F2FED2B4500569D95 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = fischIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = fisch/fisch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = ZWSNU6APYJ;
+				DEVELOPMENT_TEAM = 73ZR8CR7AG;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = fisch/Info.plist;
@@ -447,8 +450,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jody.fisch;
+				PRODUCT_BUNDLE_IDENTIFIER = jana.fisch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -467,7 +471,7 @@
 				CODE_SIGN_ENTITLEMENTS = fischwidget/fischwidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = ZWSNU6APYJ;
+				DEVELOPMENT_TEAM = 73ZR8CR7AG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = fischwidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = fischwidget;
@@ -478,7 +482,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jody.fisch.fischwidget;
+				PRODUCT_BUNDLE_IDENTIFIER = jana.fisch.fischwidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -498,7 +502,7 @@
 				CODE_SIGN_ENTITLEMENTS = fischwidget/fischwidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = ZWSNU6APYJ;
+				DEVELOPMENT_TEAM = 73ZR8CR7AG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = fischwidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = fischwidget;
@@ -509,7 +513,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jody.fisch.fischwidget;
+				PRODUCT_BUNDLE_IDENTIFIER = jana.fisch.fischwidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
