@@ -99,7 +99,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         authorizationStatus = AuthorizationCenter.shared.authorizationStatus
     } /// asks the user for permission first
 
-    func startFocusSession(duration: TimeInterval) {
+    func startFocusSession(duration: TimeInterval, petName: String, petImageName: String) {
         timerTask?.cancel()
         isFocusSessionActive = true
         remainingTime = duration
@@ -107,6 +107,14 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         UserDefaults.standard.set(sessionEndDate, forKey: sessionEndDateKey)
         syncShieldState()
         startTimerTask()
+        
+        //deliver the timer, pet info to Live Activity
+        FocusLiveActivityController().start(
+            durationSeconds: duration,
+            petName: petName,
+            petImageName: petImageName
+        )
+        
     }
 
     func endFocusSession() {

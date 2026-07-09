@@ -57,7 +57,7 @@ struct HomeView: View {
                         if focusBlockManager.isFocusSessionActive {
                             focusBlockManager.endFocusSession() /// stops the timer and immediately clears the shield, unblocking apps
                         } else {
-                            focusBlockManager.startFocusSession(duration: 2 * 60 * 60) ///-> this is where the focustimer duration goes in later
+                            focusBlockManager.startFocusSession(duration: 2 * 60 * 60, petName: "Chicky Balls", petImageName: "bird1") ///-> this is where the focustimer duration goes in later
                         }
                     }
                 } label: {
