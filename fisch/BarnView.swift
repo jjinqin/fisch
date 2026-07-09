@@ -14,7 +14,7 @@ struct BarnView: View {
     } /// dark mode background
     
     private var foregroundTextColor: Color {
-        colorScheme == .dark ? .white : Color.ink
+        colorScheme == .dark ? Color.white.opacity(0.86) : Color.ink
     }
     
     private var homeTabTint: Color {

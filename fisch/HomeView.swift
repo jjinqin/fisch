@@ -18,7 +18,7 @@ struct HomeView: View {
     } /// dark mode background
     
     private var foregroundTextColor: Color {
-        colorScheme == .dark ? .white : Color.ink
+        colorScheme == .dark ? Color.white.opacity(0.86) : Color.ink
     }
     
     private var homeTabTint: Color {
@@ -27,6 +27,18 @@ struct HomeView: View {
 
     private var pawTabTint: Color {
         colorScheme == .dark ? Color.ink.opacity(0.85) : Color.white
+    }
+    
+    private var toggleTrackColor: Color {
+        if focusBlockManager.isBlockingAppsEnabled {
+            return colorScheme == .dark ? Color.leaf.opacity(0.75) : Color.leaf
+        } else {
+            return colorScheme == .dark ? Color.gray.opacity(0.45) : Color.gray.opacity(0.35)
+        }
+    }
+
+    private var toggleKnobColor: Color {
+        colorScheme == .dark ? Color.gray.opacity(0.85) : Color.white.opacity(0.9)
     }
     
     
@@ -148,7 +160,7 @@ struct HomeView: View {
                     } label: {
                         Text("Start focus")
                             .font(.custom("Pixelify Sans", size: 20))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.85) : Color.white)
                             .fontWeight(.bold)
                             .frame(maxWidth: 200)
                             .padding(.vertical, 15)
@@ -266,16 +278,37 @@ struct HomeView: View {
                     .foregroundStyle(Color.ink)
                 Spacer()
                 
-                Toggle("", isOn: Binding(
-                    get: { focusBlockManager.isBlockingAppsEnabled }, /// the data that is being read here is isblockingappsenabled
-                    set: { newValue in
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { ///this is the animation of the toggle
-                            focusBlockManager.setBlockingAppsEnabled(newValue) /// when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
-                        }
+//                Toggle("", isOn: Binding(
+//                    get: { focusBlockManager.isBlockingAppsEnabled }, /// the data that is being read here is isblockingappsenabled
+//                    set: { newValue in
+//                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { ///this is the animation of the toggle
+//                            focusBlockManager.setBlockingAppsEnabled(newValue) /// when the toggle is clicked it sets a new data to isblockingappsenabled using the function setblockingappsenabled in focusblockmanager
+//                        }
+//                    }
+//                ))
+                
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        focusBlockManager.setBlockingAppsEnabled(!focusBlockManager.isBlockingAppsEnabled)
                     }
-                ))
+                } label: {
+                    ZStack(alignment: focusBlockManager.isBlockingAppsEnabled ? .trailing : .leading) {
+                        Capsule()
+                            .fill(toggleTrackColor)
+                            .frame(width: 52, height: 30)
+
+                        Circle()
+                            .fill(toggleKnobColor)
+                            .frame(width: 24, height: 24)
+                            .padding(3)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Block Apps")
+                .accessibilityValue(focusBlockManager.isBlockingAppsEnabled ? "On" : "Off")
+                
                     .labelsHidden()
-                    .tint(Color.leaf)
+                    .tint(colorScheme == .dark ? Color.gray.opacity(0.7) : Color.leaf)
             }
             
             if focusBlockManager.isBlockingAppsEnabled {
