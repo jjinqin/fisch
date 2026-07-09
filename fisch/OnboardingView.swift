@@ -72,6 +72,7 @@ struct OnboardingView: View {
             Spacer()
             
             Text(page.title)
+                .foregroundStyle(.black)
                 .font(.custom("Pixelify Sans", size: 36))
                 .multilineTextAlignment(.center)
                 .padding()
@@ -81,7 +82,7 @@ struct OnboardingView: View {
             
             Text(page.subtitle)
                 .font(.custom("Pixelify Sans", size: 28))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.gray)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
             

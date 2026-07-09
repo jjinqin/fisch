@@ -18,11 +18,11 @@ struct BarnView: View {
     }
     
     private var homeTabTint: Color {
-        colorScheme == .dark ? Color.ink : Color.sky
+        colorScheme == .dark ? Color.ink : Color.white
     }
 
     private var pawTabTint: Color {
-        colorScheme == .dark ? Color.ink.opacity(0.85) : Color.white
+        colorScheme == .dark ? Color.ink.opacity(0.85) : Color.sky
     }
     
     
@@ -107,7 +107,7 @@ struct BarnView: View {
                     appState = .home
                 }
             } label: {
-                Image("home-inactive")
+                Image(colorScheme == .dark ? "home-active" : "home-inactive")
                     .padding(5)
             }
             .buttonStyle(.borderedProminent)
@@ -119,7 +119,7 @@ struct BarnView: View {
                     appState = .petCollection
                 }
             } label: {
-                Image("paw-active")
+                Image(colorScheme == .dark ? "paw-inactive" : "paw-active")
                     .padding(10)
             }
             .buttonStyle(.borderedProminent)

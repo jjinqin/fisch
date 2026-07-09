@@ -207,7 +207,7 @@ struct HomeView: View {
             VStack {
                 Spacer()
                 tabBarButtons
-                    .padding(.bottom, 60)
+                    .padding(.bottom, 40)
             }
             
             if showReminder {
@@ -228,7 +228,7 @@ struct HomeView: View {
                     appState = .home /// now we just change the appstate here, you're logic was correct jody HOORAYYY
                 }
             } label: {
-                Image("home-active")
+                Image(colorScheme == .dark ? "home-inactive" : "home-active")
                     .padding(5)
             }
             .buttonStyle(.borderedProminent)
@@ -240,7 +240,7 @@ struct HomeView: View {
                     appState = .petCollection /// same here correct again, GO JODYYY ----- quick note : if ur wondering why the buttons dw, cuz ur its not u, u just need to try it from rootview
                 }
             } label: {
-                Image("paw-inactive")
+                Image(colorScheme == .dark ? "paw-active" : "paw-inactive")
                     .padding(10)
             }
             .buttonStyle(.borderedProminent)
