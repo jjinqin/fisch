@@ -31,7 +31,7 @@ struct RootView: View {
                     .transition(.opacity)
                     .onAppear {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            withAnimation(.easeInOut(duration: 0.4)) {
+                            withAnimation(.easeInOut(duration: 0.35)) {
                                 appState = isOnboardingCompleted ? .home : .onboarding
                             }
                         }
@@ -56,14 +56,12 @@ struct RootView: View {
                 .transition(.opacity)
 
             case .home:
-                HomeView(selectedPet: $selectedPet) /// this sends the selectedpet to homeview
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.98)),
-                        removal: .opacity
-                    ))
+                HomeView(selectedPet: $selectedPet, appState: $appState) ///sends appstate so the you can change it from the button later
+                    .transition(.opacity)
             
             case .petCollection:
-                ToggleView()
+                BarnView(appState: $appState, selectedPet: $selectedPet)
+                    .transition(.opacity)
             }
         }
     }
