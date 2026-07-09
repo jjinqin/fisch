@@ -17,6 +17,7 @@ struct HomeView: View {
     
     @Binding var selectedPet: String? ///in homeview here its only binding cuz we don't need to save it to disk -> it only reads the data from rootview which already survives the app relaunch
     @Binding var appState: AppState ///this was passed on from rootview so we can change the appstate
+    @State private var selectedMinutes = 15
     
     private var selectedPetImageName: String {
         selectedPet ?? "bird1"
@@ -36,27 +37,53 @@ struct HomeView: View {
             Image("main bg")
                 .resizable()
                 .scaledToFill()
+                .scaleEffect(1.1)
+                .offset(y: -50)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
-            
+                        
             VStack(spacing: 0) {
                 Text(petDisplayName) ///changed this to get the petdisplayname cuz it already matches and changes according to the petselection
                     .foregroundStyle(Color.ink)
                     .font(.custom("Pixelify Sans", size: 36))
-                    .padding()
+                    .padding(.top, -70)
                 
                 Image(selectedPetImageName) ///selectedPet here gets the binding we got from rootview to call the image
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 150, height: 150)
-                    .padding(.bottom, 52)
+                    .padding(.top, -20)
+                    .padding(.bottom, 70)
                 
+//                TimePicker()
+//                    .padding(.bottom, 20)
                 progressSection
                     .padding(.bottom, 20)
                 
+                ZStack {
+                    TimePicker(selectedMinutes: $selectedMinutes)
+                        .padding(.vertical, 15)
+                        .disabled(focusBlockManager.isFocusSessionActive)
+                        .opacity(focusBlockManager.isFocusSessionActive ? 0 : 1)
+                    
+                    //MARK: - TIMER
+                    ZStack {
+                        Text(focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime)" : "?")
+                            .font(.custom("Pixelify Sans", size: 90))
+                            .foregroundStyle(Color.black.opacity(0.8))
+                            .padding(70)
+                            .padding(.bottom, 10)
+                            .fontWeight(.semibold)
+                    }
+                        .opacity(focusBlockManager.isFocusSessionActive ? 1 : 0)
+                }
+                .padding(-80)
+                
+                
                 //MARK: - Button
                 
+
                 if focusBlockManager.isFocusSessionActive {
                     HStack(spacing: 12) {
                         Button {
@@ -101,7 +128,7 @@ struct HomeView: View {
                 } else {
                     Button {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                            focusBlockManager.startFocusSession(duration: 60 * 60, petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet the user picked instead of a hardcoded chicky balls/bird1, so the Live Activity shows the right animal
+                            focusBlockManager.startFocusSession(duration: TimeInterval(selectedMinutes * 60), petName: petDisplayName, petImageName: selectedPetImageName) ///-> this now actually uses the pet the user picked instead of a hardcoded chicky balls/bird1, so the Live Activity shows the right animal
                         }
                     } label: {
                         Text("Start focus")
@@ -144,7 +171,7 @@ struct HomeView: View {
             VStack {
                 Spacer()
                 tabBarButtons
-                    .padding(.bottom, 40)
+                    .padding(.bottom, 60)
             }
         }
     }
@@ -186,21 +213,24 @@ struct HomeView: View {
         VStack(spacing: 5) {
             
             HStack {
-                Text("First Form")
+                Text("first")
+                    .fontWeight(.semibold)
                 Spacer()
-                Text("Next Form")
+                Text("second")
+                    .fontWeight(.semibold)
             }
             .font(.custom("Pixelify Sans", size: 18))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.black)
             
             ZStack {
                 Rectangle()
                     .foregroundStyle(Color.honey)
                     .frame(height:32)
                     .clipShape(PixelShape())
-                
-                Text(focusBlockManager.isSessionPaused ? "Paused \u{2013} \(focusBlockManager.formattedRemainingTime) left" : (focusBlockManager.isFocusSessionActive ? "\(focusBlockManager.formattedRemainingTime) left" : "0 / 2 Hours")) /// also reflects a pause that came from the Live Activity, not just ones started in-app
+
+                Text(focusBlockManager.isSessionPaused ? "Paused \u{2013} \(focusBlockManager.formattedRemainingTime) left" : (focusBlockManager.isFocusSessionActive ? "𖡼.𖤣𖥧𖡼.𖤣𖥧   gaining EXP  𖡼.𖤣𖥧𖡼.𖤣𖥧" : "0 / 2 Hours")) /// also reflects a pause that came from the Live Activity, not just ones started in-app
                     .font(.custom("Pixelify Sans", size: 16))
+                    .fontWeight(.semibold)
             }
         }
     }
