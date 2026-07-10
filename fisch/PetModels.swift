@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import WidgetKit // needed for WidgetCenter.reloadAllTimelines(), called whenever pet data changes so the home screen widget stays current
 
 enum PetSpecies: String, CaseIterable, Codable, Identifiable { /// this defines what type of pets there are
     /// the breakdown :
@@ -179,15 +180,23 @@ final class PetStore: ObservableObject {
     @Published private(set) var pets: [PetProgress] {
         didSet {
             savePets()
+            WidgetCenter.shared.reloadAllTimelines() // XP/stage only change through here, so this is the one place that needs to tell the widget to refresh
         }
     }
 
+    static let appGroupID = "group.jana.fisch" // shared with the fischwidget extension so the home screen widget can read the same pet data directly
     private let petsKey = "petModels.pets"
     private let starterSpeciesKey = "petModels.starterSpecies"
     private var starterSpecies: PetSpecies = .bird
 
+    /// falls back to .standard only if the App Group container is ever unavailable (e.g. entitlement not yet provisioned) --
+    /// this keeps the app itself working even if that setup is momentarily broken, though the widget wouldn't see the data
+    private let defaults: UserDefaults = UserDefaults(suiteName: PetStore.appGroupID) ?? .standard
+
     init() {
-        let defaults = UserDefaults.standard
+        PetStore.migrateFromStandardDefaultsIfNeeded()
+
+        let defaults = self.defaults
         starterSpecies = defaults.string(forKey: starterSpeciesKey)
             .flatMap(PetSpecies.init(rawValue:))
             ?? PetSpecies.fromAssetName(defaults.string(forKey: "selectedPet"))
@@ -202,6 +211,24 @@ final class PetStore: ObservableObject {
             if let oldSelectedSpecies = PetSpecies.fromAssetName(defaults.string(forKey: "selectedPet")) {
                 selectStarter(oldSelectedSpecies)
             }
+        }
+    }
+
+    /// one-time copy of whatever was already saved under UserDefaults.standard (from before the App Group existed)
+    /// into the shared App Group suite, so switching storage doesn't silently wipe out someone's existing pet progress
+    private static func migrateFromStandardDefaultsIfNeeded() {
+        guard let shared = UserDefaults(suiteName: appGroupID) else { return }
+        guard shared.data(forKey: "petModels.pets") == nil else { return } // already migrated (or already has its own data)
+
+        let standard = UserDefaults.standard
+        if let petsData = standard.data(forKey: "petModels.pets") {
+            shared.set(petsData, forKey: "petModels.pets")
+        }
+        if let starter = standard.string(forKey: "petModels.starterSpecies") {
+            shared.set(starter, forKey: "petModels.starterSpecies")
+        }
+        if let selected = standard.string(forKey: "selectedPet") {
+            shared.set(selected, forKey: "selectedPet")
         }
     }
 
@@ -223,7 +250,7 @@ final class PetStore: ObservableObject {
 
     func selectStarter(_ species: PetSpecies) {
         starterSpecies = species
-        UserDefaults.standard.set(species.rawValue, forKey: starterSpeciesKey)
+        defaults.set(species.rawValue, forKey: starterSpeciesKey)
 
         updatePet(species) { pet in
             pet.isSelected = true
@@ -270,7 +297,7 @@ final class PetStore: ObservableObject {
             pets[index].isSelected = pets[index].species == species
         }
 
-        UserDefaults.standard.set(pet(for: species).assetName, forKey: "selectedPet")
+        defaults.set(pet(for: species).assetName, forKey: "selectedPet")
     }
 
     private func updatePet(_ species: PetSpecies, _ update: (inout PetProgress) -> Void) {
@@ -286,7 +313,7 @@ final class PetStore: ObservableObject {
 
     private func savePets() {
         guard let data = try? JSONEncoder().encode(pets) else { return }
-        UserDefaults.standard.set(data, forKey: petsKey)
+        defaults.set(data, forKey: petsKey)
     }
 
     private static func normalizedPets(_ savedPets: [PetProgress]) -> [PetProgress] {
