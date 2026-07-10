@@ -11,6 +11,7 @@ import Combine
 import FamilyControls
 import ManagedSettings
 import ActivityKit // needed to reach Activity<FocusActivityAttributes>.activities directly (for adopting a still-running Live Activity after a relaunch)
+import WidgetKit // needed so the home screen widget can be told "a focus session is active/paused" and refreshed to show it
 
 /// in short what this class does -> handle all the blocked apps and also the timer logic if the timer is running/finished/etc
 
@@ -155,6 +156,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         UserDefaults.standard.set(petImageName, forKey: sessionPetImageNameKey)
         syncShieldState()
         startTimerTask()
+        syncWidgetFocusStatus() // lets the home screen widget switch to "gaining EXP" the moment focus starts
         
         //deliver the timer, pet info to Live Activity, then start listening for Pause/Resume/Stop taps on it
         Task { [weak self] in
@@ -181,6 +183,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         remainingTime = remaining
         isSessionPaused = true
         store.clearAllSettings() /// apps get unblocked for the duration of the break
+        syncWidgetFocusStatus()
 
         Task { [weak self] in
             await self?.liveActivityController.pause()
@@ -211,6 +214,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         isSessionPaused = false
         syncShieldState()
         startTimerTask()
+        syncWidgetFocusStatus()
 
         Task { [weak self] in
             await self?.liveActivityController.resume()
@@ -323,6 +327,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
             remainingTime = state.pausedRemainingSeconds ?? remainingTime
             isSessionPaused = true
             store.clearAllSettings()
+            syncWidgetFocusStatus()
         } else if !state.isPaused {
             // Resume was tapped on the Live Activity
             sessionEndDate = state.endDate
@@ -335,6 +340,7 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
             if wasPaused {
                 startTimerTask()
             }
+            syncWidgetFocusStatus()
         }
     }
 
@@ -451,12 +457,25 @@ final class FocusBlockManager: ObservableObject { ///final means nothing can inh
         UserDefaults.standard.removeObject(forKey: sessionDurationKey)
         UserDefaults.standard.removeObject(forKey: sessionPetImageNameKey)
         store.clearAllSettings()
+        syncWidgetFocusStatus() // tells the widget to drop back to the normal XP bar now that nothing is running
 
         if !preserveToggle {
             isBlockingAppsEnabled = false
             UserDefaults.standard.set(false, forKey: toggleKey)
         }
     } /// resets everything in the focus session, stops timer, set session to inactive, clear blocked apps
+
+    /// mirrors isFocusSessionActive/isSessionPaused into the shared App Group defaults (the same suite
+    /// PetStore/the widget already use) and nudges WidgetKit to redraw -- this is the one thing the widget
+    /// needs to know to switch its XP bar's label to "gaining EXP" while a session is running, since these
+    /// two @Published properties otherwise only ever lived in UserDefaults.standard, which the widget's
+    /// separate process/sandbox can't read
+    private func syncWidgetFocusStatus() {
+        guard let defaults = UserDefaults(suiteName: PetStore.appGroupID) else { return }
+        defaults.set(isFocusSessionActive, forKey: "focusSession.isActive")
+        defaults.set(isSessionPaused, forKey: "focusSession.isPaused")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
 
     private static func loadSelection(from defaults: UserDefaults, key: String) -> FamilyActivitySelection {
         guard let data = defaults.data(forKey: key) else {

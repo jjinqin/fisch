@@ -49,7 +49,10 @@
 			membershipExceptions = (
 				FocusActivityAttributes.swift,
 				Localizable.xcstrings,
+				PetModels.swift,
 				"PixelifySans-VariableFont_wght.ttf",
+				"Assets.xcassets/small widget bg.imageset",
+				"Assets.xcassets/medium widget bg.imageset",
 			);
 			target = C8B275632FED2B6000569D95 /* fischwidgetExtension */;
 		};
