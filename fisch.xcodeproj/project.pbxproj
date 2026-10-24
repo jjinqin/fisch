@@ -53,6 +53,8 @@
 				"PixelifySans-VariableFont_wght.ttf",
 				"Assets.xcassets/small widget bg.imageset",
 				"Assets.xcassets/medium widget bg.imageset",
+				"Assets.xcassets/small widget bg dark.imageset",
+				"Assets.xcassets/medium widget bg dark.imageset",
 			);
 			target = C8B275632FED2B6000569D95 /* fischwidgetExtension */;
 		};

@@ -4,17 +4,11 @@
 //
 //  Created by jody on 25/06/26.
 //
-//  Home screen widget (small + medium) showing the currently selected pet and its XP progress
-//  toward the next stage. Reads directly from the shared App Group container that PetStore writes
-//  to -- this widget doesn't touch the app process at all, it just reads the same saved data.
-//
 
 import WidgetKit
 import SwiftUI
+import UIKit
 
-// same palette as DesignColors.swift in the main app target -- duplicated here as plain RGB values,
-// same approach already used in fischwidgetLiveActivity.swift, since this target can't see the main
-// target's Color(hex:) extension
 private extension Color {
     static let fischCream = Color(red: 0.988, green: 0.937, blue: 0.816) // FCEFD0
     static let fischSage = Color(red: 0.435, green: 0.686, blue: 0.561) // 6FAF8F
@@ -24,11 +18,49 @@ private extension Color {
     static let fischInk = Color(red: 0.180, green: 0.180, blue: 0.180) // 2E2E2E
 }
 
+// MARK: - text that keeps its own color in Clear/Tinted mode
+
+private struct InkText: View {
+    let text: String
+    let size: CGFloat
+    var color: Color = .fischInk
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        if renderingMode == .accented, let image = renderedImage {
+            Image(uiImage: image)
+                .resizable()
+                .widgetAccentedRenderingMode(.fullColor)
+                .scaledToFit()
+                .frame(maxWidth: image.size.width, maxHeight: image.size.height)
+        } else {
+            Text(text)
+                .font(.custom("Pixelify Sans", size: size))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .shadow(color: .fischHoney, radius: 0.5, x: 0, y: 0.2)
+        }
+    }
+
+    @MainActor
+    private var renderedImage: UIImage? {
+        let renderer = ImageRenderer(
+            content: Text(text)
+                .font(.custom("Pixelify Sans", size: size))
+                .foregroundStyle(color)
+                .fixedSize()
+        )
+        renderer.scale = displayScale
+        return renderer.uiImage
+    }
+}
+
 // MARK: - reading the pet data saved by the app
 
 private enum PetWidgetData {
-    // same App Group ID as PetStore.appGroupID in PetModels.swift, duplicated as a literal here to avoid
-    // referencing a @MainActor-isolated static property from this plain, non-isolated reader function
     static let appGroupID = "group.jana.fisch"
 
     static func loadSelectedPet() -> PetProgress {
@@ -38,16 +70,12 @@ private enum PetWidgetData {
             let pets = try? JSONDecoder().decode([PetProgress].self, from: data),
             let selected = pets.first(where: { $0.isSelected })
         else {
-            // sensible placeholder for a brand new install, before the app has ever saved anything
             return PetProgress(species: .bird, stage: .stage1, xp: 0, isSelected: true, isRevealed: true)
         }
 
         return selected
     }
 
-    // FocusBlockManager writes these two flags into the same App Group suite whenever a focus session
-    // starts/pauses/resumes/ends, specifically so the widget can tell it's running without needing any
-    // clock-based refresh schedule of its own
     static func loadFocusStatus() -> (isActive: Bool, isPaused: Bool) {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return (false, false) }
         return (
@@ -65,8 +93,6 @@ struct PetProgressEntry: TimelineEntry {
     var isFocusActive: Bool = false
     var isFocusPaused: Bool = false
 
-    /// what the XP bar's label should say -- "gaining EXP" while focusing (mirroring the in-app Home
-    /// screen's progress text), "on a break" while paused, otherwise the normal Xh / Yh XP readout
     var xpBarLabel: String {
         if pet.hasReachedFinalStage { return "max stage" }
         if isFocusActive { return isFocusPaused ? "on a break" : "𖡼.𖤣𖥧𖡼.𖤣𖥧 gaining EXP 𖡼.𖤣𖥧𖡼.𖤣𖥧" }
@@ -100,10 +126,6 @@ struct PetProgressProvider: TimelineProvider {
             isFocusActive: status.isActive,
             isFocusPaused: status.isPaused
         )
-        // XP only changes when a focus session completes, and focus start/pause/resume/end are each their
-        // own event too -- none of this is a clock tick, so this widget doesn't need a time-based refresh
-        // schedule. FocusBlockManager/PetStore call WidgetCenter.reloadAllTimelines() themselves whenever
-        // either of these change, which is what triggers a new timeline being requested.
         let timeline = Timeline(entries: [entry], policy: .never)
         completion(timeline)
     }
@@ -115,48 +137,43 @@ private struct PetProgressSmallView: View {
     let entry: PetProgressEntry
     private var pet: PetProgress { entry.pet }
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     var body: some View {
         GeometryReader { geo in
             let side = geo.size.width
 
             ZStack {
-                // bottom-aligned (rather than centered) crop: the source art is ~73% sky / 27% grass,
-                // so centering the fill left far too much sky visible and cropped the grass down to a
-                // sliver at the very edge. Anchoring the fill to the bottom instead keeps the image's
-                // bottom edge flush with the widget's bottom edge, which pulls the grass/horizon line
-                // up into frame right under where the pet stands below.
                 Image("small widget bg")
                     .resizable()
+                    .widgetAccentedRenderingMode(.desaturated)
                     .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height + 0, alignment: .bottom)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
                     .clipped()
 
                 VStack(spacing: side * 0.025) {
-                    Text(pet.displayName)
-                        .font(.custom("Pixelify Sans", size: side * 0.095))
-                        .foregroundStyle(Color.fischInk)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .shadow(color: .fischHoney, radius: 0.5, x: 0, y: 0.2)
-                    
+                    InkText(text: pet.displayName, size: side * 0.095)
+
                     Image(pet.assetName)
                         .interpolation(.none)
                         .resizable()
+                        // fullColor is the one mode that never goes blank. Rather than use the system's
+                        // .desaturated (which maps luminance to alpha and erases this sprite's black
+                        // outlines, plus has a known rendering bug), we do our own desaturation with a
+                        // plain .saturation() -- that only touches color, never alpha, so the outlines
+                        // stay crisp and it reliably matches the background's grayscale look under tint.
+                        .widgetAccentedRenderingMode(.fullColor)
+                        .saturation(renderingMode == .fullColor ? 1 : 0)
                         .scaledToFit()
                         .frame(width: side * 0.32, height: side * 0.32)
 
                     VStack(spacing: side * 0.015) {
                         HStack {
-                            Text(pet.stage.label)
+                            InkText(text: pet.stage.label, size: side * 0.05)
                             Spacer()
-                            Text(pet.stage.nextStage?.label ?? "max")
+                            InkText(text: pet.stage.nextStage?.label ?? "max", size: side * 0.05)
                         }
-                        .font(.custom("Pixelify Sans", size: side * 0.05))
-                        .foregroundStyle(Color.fischInk)
-                        .shadow(color: .fischHoney, radius: 0.5, x: 0, y: 0.2)
 
-                        // shrunk from 0.145/0.072 -> this is the bar that was getting clipped out of
-                        // frame entirely; it now comfortably fits with room below it
                         PetXPBar(pet: pet, height: side * 0.095, fontSize: side * 0.05, label: entry.xpBarLabel)
                     }
                 }
@@ -169,55 +186,41 @@ private struct PetProgressSmallView: View {
 
 // MARK: - medium widget
 
-/// same composition as the small widget -- name, pet, stage labels, XP bar -- but every size below
-/// is a fraction of the widget's own measured height (medium widgets are short and wide, not tall,
-/// so sizing off height rather than width is what keeps the pet and bar from feeling squeezed or
-/// clipped, which is what made the previous fixed-pixel version misaligned)
 private struct PetProgressMediumView: View {
     let entry: PetProgressEntry
     private var pet: PetProgress { entry.pet }
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         GeometryReader { geo in
             let h = geo.size.height
 
             ZStack {
-                // same bottom-alignment fix as the small widget -- keeps the image's bottom edge (grass)
-                // flush with the widget's bottom edge instead of centering, which raises the horizon up
-                // into frame under the pet rather than cropping it down to almost nothing
                 Image("medium widget bg")
                     .resizable()
+                    .widgetAccentedRenderingMode(.desaturated)
                     .scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
                     .clipped()
 
-                // previous fractions summed to ~139% of the widget's own height, which is why the stage
-                // row was getting shoved down into the rounded-corner zone and clipped on both sides even
-                // though the bar itself still (barely) fit. These total ~92%, leaving real room for the
-                // two Spacers so nothing sits jammed against an edge or corner.
                 VStack(spacing: h * 0.02) {
-                    Text(pet.displayName)
-                        .font(.custom("Pixelify Sans", size: h * 0.11))
-                        .foregroundStyle(Color.fischInk)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .shadow(color: .fischHoney, radius: 0.5, x: 0, y: 0.2)
+                    InkText(text: pet.displayName, size: h * 0.11)
 
                     Image(pet.assetName)
                         .interpolation(.none)
                         .resizable()
+                        .widgetAccentedRenderingMode(.fullColor)
+                        .saturation(renderingMode == .fullColor ? 1 : 0)
                         .scaledToFit()
                         .frame(height: h * 0.36)
 
                     VStack(spacing: h * 0.015) {
                         HStack {
-                            Text(pet.stage.label)
+                            InkText(text: pet.stage.label, size: h * 0.065)
                             Spacer()
-                            Text(pet.stage.nextStage?.label ?? "max")
+                            InkText(text: pet.stage.nextStage?.label ?? "max", size: h * 0.065)
                         }
-                        .font(.custom("Pixelify Sans", size: h * 0.065))
-                        .foregroundStyle(Color.fischInk)
-                        .shadow(color: .fischHoney, radius: 0.5, x: 0, y: 0.2)
 
                         PetXPBar(pet: pet, height: h * 0.13, fontSize: h * 0.07, label: entry.xpBarLabel)
                     }
@@ -231,31 +234,66 @@ private struct PetProgressMediumView: View {
 
 // MARK: - shared XP bar
 
-/// one reusable bar for both sizes: a cream track, a colored fill proportional to progressToNextStage,
-/// and the "Xh / Yh" (or "max") label centered on top of the whole bar -- filled portion and all --
-/// instead of as a separate line underneath, matching the reference mockup
 private struct PetXPBar: View {
     let pet: PetProgress
     var height: CGFloat
     var fontSize: CGFloat
     var label: String
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.displayScale) private var displayScale
+
+    private var fillColor: Color {
+        pet.hasReachedFinalStage ? Color.fischSage : Color.fischSky
+    }
+
+    /// Same trick as InkText: in Clear/Tinted, normal shapes all flatten to the same white, so the fill and
+    /// track can't be told apart. Rendering them into images marked .fullColor keeps their real colors.
+    @MainActor
+    private func fullColorShape<Content: View>(_ content: Content, width: CGFloat) -> some View {
+        let renderer = ImageRenderer(content: content.frame(width: width, height: height))
+        renderer.scale = displayScale
+        return Group {
+            if let image = renderer.uiImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .widgetAccentedRenderingMode(.fullColor)
+                    .frame(width: width, height: height)
+            }
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                Capsule()
-                    .fill(Color.fischCream.opacity(0.9))
+                if renderingMode == .accented {
+                    ZStack(alignment: .leading) {
+                        // lighter, outlined track so the filled part clearly stands out against it
+                        fullColorShape(
+                            Capsule()
+                                .fill(Color.fischCream.opacity(0.55))
+                                .overlay(Capsule().strokeBorder(Color.fischInk.opacity(0.45), lineWidth: 1)),
+                            width: proxy.size.width
+                        )
 
-                Capsule()
-                    .fill(pet.hasReachedFinalStage ? Color.fischSage : Color.fischSky)
-                    .frame(width: max(height, proxy.size.width * pet.progressToNextStage))
+                        fullColorShape(
+                            Capsule().fill(fillColor),
+                            width: max(height, proxy.size.width * pet.progressToNextStage)
+                        )
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Capsule()
+                        .fill(Color.fischCream.opacity(0.9))
 
-                Text(label)
-                    .font(.custom("Pixelify Sans", size: fontSize))
-                    .foregroundStyle(Color.fischInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    Capsule()
+                        .fill(fillColor)
+                        .frame(width: max(height, proxy.size.width * pet.progressToNextStage))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .widgetAccentable() /// this is a shape so it doesn't need widgetAccentedRenderingMode
+                }
+
+                InkText(text: label, size: fontSize)
                     .padding(.horizontal, 6)
             }
         }
@@ -288,12 +326,12 @@ struct fischwidget: Widget {
         StaticConfiguration(kind: kind, provider: PetProgressProvider()) { entry in
             fischwidgetEntryView(entry: entry)
                 .containerBackground(for: .widget) {
-                    Color.clear // the small/medium views paint their own full-bleed background image, so no extra card/tint sits behind them
+                    Color.clear
                 }
         }
         .configurationDisplayName("Pet Progress")
         .description("See your pet and how close it is to its next stage.")
-        .contentMarginsDisabled() // removes iOS's default inset so "small widget bg"/"medium widget bg" reach every edge with no border
+        .contentMarginsDisabled()
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

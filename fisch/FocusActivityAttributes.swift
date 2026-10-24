@@ -8,8 +8,8 @@
 import ActivityKit
 import Foundation
 
-struct FocusActivityAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
+nonisolated struct FocusActivityAttributes: ActivityAttributes {
+    public nonisolated struct ContentState: Codable, Hashable {
         var endDate: Date
         var pausedRemainingSeconds: TimeInterval?
         var isPaused: Bool
